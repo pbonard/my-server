@@ -76,33 +76,91 @@ func (r *repository) FindLoginInfoByEmail(email string) (emailVerified, phoneNum
 	return emailVerified, phoneNumberVerified, id, password, role, nil
 }
 
-func (r *repository) SaveEmailAndOtpByVerificationId(verificationId, id gocql.UUID, email, otp string) error {
-	err := r.session.Query(
-		"INSERT INTO member_by_verification_id (verification_id, id, email, otp) VALUES (?, ?, ?, ?) USING TTL ?",
-		verificationId, id, email, otp, constant.AuthIdTTL,
-	).Exec()
+// ClaimEmailOTPCooldown returns ErrAlreadyExists when a code was already requested for the email within the cooldown
+func (r *repository) ClaimEmailOTPCooldown(ctx context.Context, email string) error {
+	applied, err := r.session.Query(
+		`INSERT INTO email_otp_cooldown (email) VALUES (?) IF NOT EXISTS USING TTL ?`,
+		email, constant.EmailOTPCooldownTTL,
+	).MapScanCASContext(ctx, map[string]any{})
 	if err != nil {
-		slog.Error("fail to save email otp by verificationId",
-			"err", err,
-		)
+		slog.Error("fail to claim email otp cooldown", "err", err)
 		return err
+	}
+	if !applied {
+		return ErrAlreadyExists
 	}
 	return nil
 }
 
-func (r *repository) FindEmailAndOTPByVerificationId(verificationId gocql.UUID) (id gocql.UUID, email string, otp string, err error) {
-	err = r.session.Query(
-		"SELECT id, email, otp FROM member_by_verification_id WHERE verification_id = ?",
-		verificationId,
-	).Scan(&id, &email, &otp)
-	if err != nil {
-		slog.Info("fail to select email and otp by verification_id",
-			"err", err,
-			"verificationId", verificationId.String(),
-		)
-		return gocql.UUID{}, "", "", err
+// SaveEmailOTP stores the code mailed for an email in member_by_verification_id, beside the codes of SMS, with what
+// it's for. id is the member a code of the password flow verifies, zero for the no password flow.
+// it never overwrites: stored is the code the row holds, otp when it's saved now, the one an earlier delivery of the
+// same mail saved, or "" when that code was used up (or expired leaving only its attempts)
+func (r *repository) SaveEmailOTP(ctx context.Context, verificationId, id gocql.UUID, email, otp, purpose string) (stored string, err error) {
+	// a zero id is stored as null, not as the zero uuid
+	var memberId any
+	if id != (gocql.UUID{}) {
+		memberId = id
 	}
-	return id, email, otp, nil
+	existing := map[string]any{}
+	applied, err := r.session.Query(
+		`INSERT INTO member_by_verification_id (verification_id, id, email, otp, purpose, attempts)
+			VALUES (?, ?, ?, ?, ?, 0) IF NOT EXISTS USING TTL ?`,
+		verificationId, memberId, email, otp, purpose, constant.OtpTTL,
+	).MapScanCASContext(ctx, existing)
+	if err != nil {
+		slog.Error("fail to save email otp", "err", err)
+		return "", err
+	}
+	if applied {
+		return otp, nil
+	}
+	// a null otp, used up or expired, comes back as no string
+	stored, _ = existing["otp"].(string)
+	return stored, nil
+}
+
+// FindEmailOTP returns a zero id for a code of the no password flow
+func (r *repository) FindEmailOTP(ctx context.Context, verificationId gocql.UUID) (id gocql.UUID, email, otp, purpose string, attempts int, err error) {
+	err = r.session.Query(
+		`SELECT id, email, otp, purpose, attempts FROM member_by_verification_id WHERE verification_id = ?`,
+		verificationId,
+	).ScanContext(ctx, &id, &email, &otp, &purpose, &attempts)
+	if err != nil {
+		slog.Info("fail to find email otp, might be expired", "err", err)
+		return gocql.UUID{}, "", "", "", 0, err
+	}
+	return id, email, otp, purpose, attempts, nil
+}
+
+// AddEmailOTPAttempt counts a guess from the attempts just read, a guess that lost the race returns ErrAlreadyExists,
+// so concurrent guesses can't share one attempt
+func (r *repository) AddEmailOTPAttempt(ctx context.Context, verificationId gocql.UUID, attempts int) error {
+	applied, err := r.session.Query(
+		`UPDATE member_by_verification_id USING TTL ? SET attempts = ? WHERE verification_id = ? IF attempts = ?`,
+		constant.OtpTTL, attempts+1, verificationId, attempts,
+	).MapScanCASContext(ctx, map[string]any{})
+	if err != nil {
+		slog.Error("fail to add email otp attempt", "err", err)
+		return err
+	}
+	if !applied {
+		return ErrAlreadyExists
+	}
+	return nil
+}
+
+// RemoveEmailOTP makes a matched code work once. only the code is deleted, the row stays until its TTL, so a mail
+// delivered again finds it in SaveEmailOTP and can't store the code again
+func (r *repository) RemoveEmailOTP(ctx context.Context, verificationId gocql.UUID) error {
+	err := r.session.Query(
+		`DELETE otp FROM member_by_verification_id WHERE verification_id = ?`, verificationId,
+	).ExecContext(ctx)
+	if err != nil {
+		slog.Error("fail to remove email otp", "err", err)
+		return err
+	}
+	return nil
 }
 
 func (r *repository) MarkEmailVerified(id gocql.UUID, email string) error {

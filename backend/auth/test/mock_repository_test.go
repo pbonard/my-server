@@ -47,12 +47,12 @@ func (_m *MockRepository) EXPECT() *MockRepository_Expecter {
 	return &MockRepository_Expecter{mock: &_m.Mock}
 }
 
-// AddNoPasswordEmailOTPAttempt provides a mock function for the type MockRepository
-func (_mock *MockRepository) AddNoPasswordEmailOTPAttempt(ctx context.Context, verificationId gocql.UUID, attempts int) error {
+// AddEmailOTPAttempt provides a mock function for the type MockRepository
+func (_mock *MockRepository) AddEmailOTPAttempt(ctx context.Context, verificationId gocql.UUID, attempts int) error {
 	ret := _mock.Called(ctx, verificationId, attempts)
 
 	if len(ret) == 0 {
-		panic("no return value specified for AddNoPasswordEmailOTPAttempt")
+		panic("no return value specified for AddEmailOTPAttempt")
 	}
 
 	var r0 error
@@ -64,20 +64,20 @@ func (_mock *MockRepository) AddNoPasswordEmailOTPAttempt(ctx context.Context, v
 	return r0
 }
 
-// MockRepository_AddNoPasswordEmailOTPAttempt_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddNoPasswordEmailOTPAttempt'
-type MockRepository_AddNoPasswordEmailOTPAttempt_Call struct {
+// MockRepository_AddEmailOTPAttempt_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'AddEmailOTPAttempt'
+type MockRepository_AddEmailOTPAttempt_Call struct {
 	*mock.Call
 }
 
-// AddNoPasswordEmailOTPAttempt is a helper method to define mock.On call
+// AddEmailOTPAttempt is a helper method to define mock.On call
 //   - ctx context.Context
 //   - verificationId gocql.UUID
 //   - attempts int
-func (_e *MockRepository_Expecter) AddNoPasswordEmailOTPAttempt(ctx any, verificationId any, attempts any) *MockRepository_AddNoPasswordEmailOTPAttempt_Call {
-	return &MockRepository_AddNoPasswordEmailOTPAttempt_Call{Call: _e.mock.On("AddNoPasswordEmailOTPAttempt", ctx, verificationId, attempts)}
+func (_e *MockRepository_Expecter) AddEmailOTPAttempt(ctx any, verificationId any, attempts any) *MockRepository_AddEmailOTPAttempt_Call {
+	return &MockRepository_AddEmailOTPAttempt_Call{Call: _e.mock.On("AddEmailOTPAttempt", ctx, verificationId, attempts)}
 }
 
-func (_c *MockRepository_AddNoPasswordEmailOTPAttempt_Call) Run(run func(ctx context.Context, verificationId gocql.UUID, attempts int)) *MockRepository_AddNoPasswordEmailOTPAttempt_Call {
+func (_c *MockRepository_AddEmailOTPAttempt_Call) Run(run func(ctx context.Context, verificationId gocql.UUID, attempts int)) *MockRepository_AddEmailOTPAttempt_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -100,12 +100,12 @@ func (_c *MockRepository_AddNoPasswordEmailOTPAttempt_Call) Run(run func(ctx con
 	return _c
 }
 
-func (_c *MockRepository_AddNoPasswordEmailOTPAttempt_Call) Return(err error) *MockRepository_AddNoPasswordEmailOTPAttempt_Call {
+func (_c *MockRepository_AddEmailOTPAttempt_Call) Return(err error) *MockRepository_AddEmailOTPAttempt_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *MockRepository_AddNoPasswordEmailOTPAttempt_Call) RunAndReturn(run func(ctx context.Context, verificationId gocql.UUID, attempts int) error) *MockRepository_AddNoPasswordEmailOTPAttempt_Call {
+func (_c *MockRepository_AddEmailOTPAttempt_Call) RunAndReturn(run func(ctx context.Context, verificationId gocql.UUID, attempts int) error) *MockRepository_AddEmailOTPAttempt_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -287,12 +287,12 @@ func (_c *MockRepository_BanPhoneNumber_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
-// ClaimNoPasswordEmailOTPCooldown provides a mock function for the type MockRepository
-func (_mock *MockRepository) ClaimNoPasswordEmailOTPCooldown(ctx context.Context, email string) error {
+// ClaimEmailOTPCooldown provides a mock function for the type MockRepository
+func (_mock *MockRepository) ClaimEmailOTPCooldown(ctx context.Context, email string) error {
 	ret := _mock.Called(ctx, email)
 
 	if len(ret) == 0 {
-		panic("no return value specified for ClaimNoPasswordEmailOTPCooldown")
+		panic("no return value specified for ClaimEmailOTPCooldown")
 	}
 
 	var r0 error
@@ -304,19 +304,19 @@ func (_mock *MockRepository) ClaimNoPasswordEmailOTPCooldown(ctx context.Context
 	return r0
 }
 
-// MockRepository_ClaimNoPasswordEmailOTPCooldown_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ClaimNoPasswordEmailOTPCooldown'
-type MockRepository_ClaimNoPasswordEmailOTPCooldown_Call struct {
+// MockRepository_ClaimEmailOTPCooldown_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ClaimEmailOTPCooldown'
+type MockRepository_ClaimEmailOTPCooldown_Call struct {
 	*mock.Call
 }
 
-// ClaimNoPasswordEmailOTPCooldown is a helper method to define mock.On call
+// ClaimEmailOTPCooldown is a helper method to define mock.On call
 //   - ctx context.Context
 //   - email string
-func (_e *MockRepository_Expecter) ClaimNoPasswordEmailOTPCooldown(ctx any, email any) *MockRepository_ClaimNoPasswordEmailOTPCooldown_Call {
-	return &MockRepository_ClaimNoPasswordEmailOTPCooldown_Call{Call: _e.mock.On("ClaimNoPasswordEmailOTPCooldown", ctx, email)}
+func (_e *MockRepository_Expecter) ClaimEmailOTPCooldown(ctx any, email any) *MockRepository_ClaimEmailOTPCooldown_Call {
+	return &MockRepository_ClaimEmailOTPCooldown_Call{Call: _e.mock.On("ClaimEmailOTPCooldown", ctx, email)}
 }
 
-func (_c *MockRepository_ClaimNoPasswordEmailOTPCooldown_Call) Run(run func(ctx context.Context, email string)) *MockRepository_ClaimNoPasswordEmailOTPCooldown_Call {
+func (_c *MockRepository_ClaimEmailOTPCooldown_Call) Run(run func(ctx context.Context, email string)) *MockRepository_ClaimEmailOTPCooldown_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -334,12 +334,12 @@ func (_c *MockRepository_ClaimNoPasswordEmailOTPCooldown_Call) Run(run func(ctx 
 	return _c
 }
 
-func (_c *MockRepository_ClaimNoPasswordEmailOTPCooldown_Call) Return(err error) *MockRepository_ClaimNoPasswordEmailOTPCooldown_Call {
+func (_c *MockRepository_ClaimEmailOTPCooldown_Call) Return(err error) *MockRepository_ClaimEmailOTPCooldown_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *MockRepository_ClaimNoPasswordEmailOTPCooldown_Call) RunAndReturn(run func(ctx context.Context, email string) error) *MockRepository_ClaimNoPasswordEmailOTPCooldown_Call {
+func (_c *MockRepository_ClaimEmailOTPCooldown_Call) RunAndReturn(run func(ctx context.Context, email string) error) *MockRepository_ClaimEmailOTPCooldown_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -466,63 +466,6 @@ func (_c *MockRepository_DeleteAccount_Call) Return(err error) *MockRepository_D
 }
 
 func (_c *MockRepository_DeleteAccount_Call) RunAndReturn(run func(ctx context.Context, id gocql.UUID, email string, phoneNumber string) error) *MockRepository_DeleteAccount_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// DeleteNoPasswordEmailOTP provides a mock function for the type MockRepository
-func (_mock *MockRepository) DeleteNoPasswordEmailOTP(ctx context.Context, verificationId gocql.UUID) error {
-	ret := _mock.Called(ctx, verificationId)
-
-	if len(ret) == 0 {
-		panic("no return value specified for DeleteNoPasswordEmailOTP")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, gocql.UUID) error); ok {
-		r0 = returnFunc(ctx, verificationId)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockRepository_DeleteNoPasswordEmailOTP_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'DeleteNoPasswordEmailOTP'
-type MockRepository_DeleteNoPasswordEmailOTP_Call struct {
-	*mock.Call
-}
-
-// DeleteNoPasswordEmailOTP is a helper method to define mock.On call
-//   - ctx context.Context
-//   - verificationId gocql.UUID
-func (_e *MockRepository_Expecter) DeleteNoPasswordEmailOTP(ctx any, verificationId any) *MockRepository_DeleteNoPasswordEmailOTP_Call {
-	return &MockRepository_DeleteNoPasswordEmailOTP_Call{Call: _e.mock.On("DeleteNoPasswordEmailOTP", ctx, verificationId)}
-}
-
-func (_c *MockRepository_DeleteNoPasswordEmailOTP_Call) Run(run func(ctx context.Context, verificationId gocql.UUID)) *MockRepository_DeleteNoPasswordEmailOTP_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 gocql.UUID
-		if args[1] != nil {
-			arg1 = args[1].(gocql.UUID)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *MockRepository_DeleteNoPasswordEmailOTP_Call) Return(err error) *MockRepository_DeleteNoPasswordEmailOTP_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockRepository_DeleteNoPasswordEmailOTP_Call) RunAndReturn(run func(ctx context.Context, verificationId gocql.UUID) error) *MockRepository_DeleteNoPasswordEmailOTP_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -706,80 +649,6 @@ func (_c *MockRepository_EnableTOTP_Call) Return(err error) *MockRepository_Enab
 }
 
 func (_c *MockRepository_EnableTOTP_Call) RunAndReturn(run func(ctx context.Context, email string, sealedSecret string, step int64) error) *MockRepository_EnableTOTP_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// FindEmailAndOTPByVerificationId provides a mock function for the type MockRepository
-func (_mock *MockRepository) FindEmailAndOTPByVerificationId(verificationId gocql.UUID) (gocql.UUID, string, string, error) {
-	ret := _mock.Called(verificationId)
-
-	if len(ret) == 0 {
-		panic("no return value specified for FindEmailAndOTPByVerificationId")
-	}
-
-	var r0 gocql.UUID
-	var r1 string
-	var r2 string
-	var r3 error
-	if returnFunc, ok := ret.Get(0).(func(gocql.UUID) (gocql.UUID, string, string, error)); ok {
-		return returnFunc(verificationId)
-	}
-	if returnFunc, ok := ret.Get(0).(func(gocql.UUID) gocql.UUID); ok {
-		r0 = returnFunc(verificationId)
-	} else {
-		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(gocql.UUID)
-		}
-	}
-	if returnFunc, ok := ret.Get(1).(func(gocql.UUID) string); ok {
-		r1 = returnFunc(verificationId)
-	} else {
-		r1 = ret.Get(1).(string)
-	}
-	if returnFunc, ok := ret.Get(2).(func(gocql.UUID) string); ok {
-		r2 = returnFunc(verificationId)
-	} else {
-		r2 = ret.Get(2).(string)
-	}
-	if returnFunc, ok := ret.Get(3).(func(gocql.UUID) error); ok {
-		r3 = returnFunc(verificationId)
-	} else {
-		r3 = ret.Error(3)
-	}
-	return r0, r1, r2, r3
-}
-
-// MockRepository_FindEmailAndOTPByVerificationId_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindEmailAndOTPByVerificationId'
-type MockRepository_FindEmailAndOTPByVerificationId_Call struct {
-	*mock.Call
-}
-
-// FindEmailAndOTPByVerificationId is a helper method to define mock.On call
-//   - verificationId gocql.UUID
-func (_e *MockRepository_Expecter) FindEmailAndOTPByVerificationId(verificationId any) *MockRepository_FindEmailAndOTPByVerificationId_Call {
-	return &MockRepository_FindEmailAndOTPByVerificationId_Call{Call: _e.mock.On("FindEmailAndOTPByVerificationId", verificationId)}
-}
-
-func (_c *MockRepository_FindEmailAndOTPByVerificationId_Call) Run(run func(verificationId gocql.UUID)) *MockRepository_FindEmailAndOTPByVerificationId_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 gocql.UUID
-		if args[0] != nil {
-			arg0 = args[0].(gocql.UUID)
-		}
-		run(
-			arg0,
-		)
-	})
-	return _c
-}
-
-func (_c *MockRepository_FindEmailAndOTPByVerificationId_Call) Return(id gocql.UUID, email string, otp string, err error) *MockRepository_FindEmailAndOTPByVerificationId_Call {
-	_c.Call.Return(id, email, otp, err)
-	return _c
-}
-
-func (_c *MockRepository_FindEmailAndOTPByVerificationId_Call) RunAndReturn(run func(verificationId gocql.UUID) (gocql.UUID, string, string, error)) *MockRepository_FindEmailAndOTPByVerificationId_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -976,6 +845,98 @@ func (_c *MockRepository_FindEmailBySessionId_Call) RunAndReturn(run func(sessio
 	return _c
 }
 
+// FindEmailOTP provides a mock function for the type MockRepository
+func (_mock *MockRepository) FindEmailOTP(ctx context.Context, verificationId gocql.UUID) (gocql.UUID, string, string, string, int, error) {
+	ret := _mock.Called(ctx, verificationId)
+
+	if len(ret) == 0 {
+		panic("no return value specified for FindEmailOTP")
+	}
+
+	var r0 gocql.UUID
+	var r1 string
+	var r2 string
+	var r3 string
+	var r4 int
+	var r5 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, gocql.UUID) (gocql.UUID, string, string, string, int, error)); ok {
+		return returnFunc(ctx, verificationId)
+	}
+	if returnFunc, ok := ret.Get(0).(func(context.Context, gocql.UUID) gocql.UUID); ok {
+		r0 = returnFunc(ctx, verificationId)
+	} else {
+		if ret.Get(0) != nil {
+			r0 = ret.Get(0).(gocql.UUID)
+		}
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, gocql.UUID) string); ok {
+		r1 = returnFunc(ctx, verificationId)
+	} else {
+		r1 = ret.Get(1).(string)
+	}
+	if returnFunc, ok := ret.Get(2).(func(context.Context, gocql.UUID) string); ok {
+		r2 = returnFunc(ctx, verificationId)
+	} else {
+		r2 = ret.Get(2).(string)
+	}
+	if returnFunc, ok := ret.Get(3).(func(context.Context, gocql.UUID) string); ok {
+		r3 = returnFunc(ctx, verificationId)
+	} else {
+		r3 = ret.Get(3).(string)
+	}
+	if returnFunc, ok := ret.Get(4).(func(context.Context, gocql.UUID) int); ok {
+		r4 = returnFunc(ctx, verificationId)
+	} else {
+		r4 = ret.Get(4).(int)
+	}
+	if returnFunc, ok := ret.Get(5).(func(context.Context, gocql.UUID) error); ok {
+		r5 = returnFunc(ctx, verificationId)
+	} else {
+		r5 = ret.Error(5)
+	}
+	return r0, r1, r2, r3, r4, r5
+}
+
+// MockRepository_FindEmailOTP_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindEmailOTP'
+type MockRepository_FindEmailOTP_Call struct {
+	*mock.Call
+}
+
+// FindEmailOTP is a helper method to define mock.On call
+//   - ctx context.Context
+//   - verificationId gocql.UUID
+func (_e *MockRepository_Expecter) FindEmailOTP(ctx any, verificationId any) *MockRepository_FindEmailOTP_Call {
+	return &MockRepository_FindEmailOTP_Call{Call: _e.mock.On("FindEmailOTP", ctx, verificationId)}
+}
+
+func (_c *MockRepository_FindEmailOTP_Call) Run(run func(ctx context.Context, verificationId gocql.UUID)) *MockRepository_FindEmailOTP_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 gocql.UUID
+		if args[1] != nil {
+			arg1 = args[1].(gocql.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_FindEmailOTP_Call) Return(id gocql.UUID, email string, otp string, purpose string, attempts int, err error) *MockRepository_FindEmailOTP_Call {
+	_c.Call.Return(id, email, otp, purpose, attempts, err)
+	return _c
+}
+
+func (_c *MockRepository_FindEmailOTP_Call) RunAndReturn(run func(ctx context.Context, verificationId gocql.UUID) (gocql.UUID, string, string, string, int, error)) *MockRepository_FindEmailOTP_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // FindIdByPhoneNumber provides a mock function for the type MockRepository
 func (_mock *MockRepository) FindIdByPhoneNumber(phoneNumber string) (gocql.UUID, error) {
 	ret := _mock.Called(phoneNumber)
@@ -1120,90 +1081,6 @@ func (_c *MockRepository_FindLoginInfoByEmail_Call) Return(emailVerified bool, p
 }
 
 func (_c *MockRepository_FindLoginInfoByEmail_Call) RunAndReturn(run func(email string) (bool, bool, gocql.UUID, string, string, error)) *MockRepository_FindLoginInfoByEmail_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// FindNoPasswordEmailOTP provides a mock function for the type MockRepository
-func (_mock *MockRepository) FindNoPasswordEmailOTP(ctx context.Context, verificationId gocql.UUID) (string, string, string, int, error) {
-	ret := _mock.Called(ctx, verificationId)
-
-	if len(ret) == 0 {
-		panic("no return value specified for FindNoPasswordEmailOTP")
-	}
-
-	var r0 string
-	var r1 string
-	var r2 string
-	var r3 int
-	var r4 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, gocql.UUID) (string, string, string, int, error)); ok {
-		return returnFunc(ctx, verificationId)
-	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, gocql.UUID) string); ok {
-		r0 = returnFunc(ctx, verificationId)
-	} else {
-		r0 = ret.Get(0).(string)
-	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, gocql.UUID) string); ok {
-		r1 = returnFunc(ctx, verificationId)
-	} else {
-		r1 = ret.Get(1).(string)
-	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, gocql.UUID) string); ok {
-		r2 = returnFunc(ctx, verificationId)
-	} else {
-		r2 = ret.Get(2).(string)
-	}
-	if returnFunc, ok := ret.Get(3).(func(context.Context, gocql.UUID) int); ok {
-		r3 = returnFunc(ctx, verificationId)
-	} else {
-		r3 = ret.Get(3).(int)
-	}
-	if returnFunc, ok := ret.Get(4).(func(context.Context, gocql.UUID) error); ok {
-		r4 = returnFunc(ctx, verificationId)
-	} else {
-		r4 = ret.Error(4)
-	}
-	return r0, r1, r2, r3, r4
-}
-
-// MockRepository_FindNoPasswordEmailOTP_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'FindNoPasswordEmailOTP'
-type MockRepository_FindNoPasswordEmailOTP_Call struct {
-	*mock.Call
-}
-
-// FindNoPasswordEmailOTP is a helper method to define mock.On call
-//   - ctx context.Context
-//   - verificationId gocql.UUID
-func (_e *MockRepository_Expecter) FindNoPasswordEmailOTP(ctx any, verificationId any) *MockRepository_FindNoPasswordEmailOTP_Call {
-	return &MockRepository_FindNoPasswordEmailOTP_Call{Call: _e.mock.On("FindNoPasswordEmailOTP", ctx, verificationId)}
-}
-
-func (_c *MockRepository_FindNoPasswordEmailOTP_Call) Run(run func(ctx context.Context, verificationId gocql.UUID)) *MockRepository_FindNoPasswordEmailOTP_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 context.Context
-		if args[0] != nil {
-			arg0 = args[0].(context.Context)
-		}
-		var arg1 gocql.UUID
-		if args[1] != nil {
-			arg1 = args[1].(gocql.UUID)
-		}
-		run(
-			arg0,
-			arg1,
-		)
-	})
-	return _c
-}
-
-func (_c *MockRepository_FindNoPasswordEmailOTP_Call) Return(email string, otp string, purpose string, attempts int, err error) *MockRepository_FindNoPasswordEmailOTP_Call {
-	_c.Call.Return(email, otp, purpose, attempts, err)
-	return _c
-}
-
-func (_c *MockRepository_FindNoPasswordEmailOTP_Call) RunAndReturn(run func(ctx context.Context, verificationId gocql.UUID) (string, string, string, int, error)) *MockRepository_FindNoPasswordEmailOTP_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1741,6 +1618,63 @@ func (_c *MockRepository_MarkTOTPStep_Call) RunAndReturn(run func(ctx context.Co
 	return _c
 }
 
+// RemoveEmailOTP provides a mock function for the type MockRepository
+func (_mock *MockRepository) RemoveEmailOTP(ctx context.Context, verificationId gocql.UUID) error {
+	ret := _mock.Called(ctx, verificationId)
+
+	if len(ret) == 0 {
+		panic("no return value specified for RemoveEmailOTP")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, gocql.UUID) error); ok {
+		r0 = returnFunc(ctx, verificationId)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockRepository_RemoveEmailOTP_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'RemoveEmailOTP'
+type MockRepository_RemoveEmailOTP_Call struct {
+	*mock.Call
+}
+
+// RemoveEmailOTP is a helper method to define mock.On call
+//   - ctx context.Context
+//   - verificationId gocql.UUID
+func (_e *MockRepository_Expecter) RemoveEmailOTP(ctx any, verificationId any) *MockRepository_RemoveEmailOTP_Call {
+	return &MockRepository_RemoveEmailOTP_Call{Call: _e.mock.On("RemoveEmailOTP", ctx, verificationId)}
+}
+
+func (_c *MockRepository_RemoveEmailOTP_Call) Run(run func(ctx context.Context, verificationId gocql.UUID)) *MockRepository_RemoveEmailOTP_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 gocql.UUID
+		if args[1] != nil {
+			arg1 = args[1].(gocql.UUID)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockRepository_RemoveEmailOTP_Call) Return(err error) *MockRepository_RemoveEmailOTP_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockRepository_RemoveEmailOTP_Call) RunAndReturn(run func(ctx context.Context, verificationId gocql.UUID) error) *MockRepository_RemoveEmailOTP_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // RemoveRefreshTokenJTIById provides a mock function for the type MockRepository
 func (_mock *MockRepository) RemoveRefreshTokenJTIById(id gocql.UUID, jti gocql.UUID) error {
 	ret := _mock.Called(id, jti)
@@ -1936,75 +1870,6 @@ func (_c *MockRepository_ReplaceTOTP_Call) RunAndReturn(run func(ctx context.Con
 	return _c
 }
 
-// SaveEmailAndOtpByVerificationId provides a mock function for the type MockRepository
-func (_mock *MockRepository) SaveEmailAndOtpByVerificationId(verificationId gocql.UUID, id gocql.UUID, email string, otp string) error {
-	ret := _mock.Called(verificationId, id, email, otp)
-
-	if len(ret) == 0 {
-		panic("no return value specified for SaveEmailAndOtpByVerificationId")
-	}
-
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(gocql.UUID, gocql.UUID, string, string) error); ok {
-		r0 = returnFunc(verificationId, id, email, otp)
-	} else {
-		r0 = ret.Error(0)
-	}
-	return r0
-}
-
-// MockRepository_SaveEmailAndOtpByVerificationId_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveEmailAndOtpByVerificationId'
-type MockRepository_SaveEmailAndOtpByVerificationId_Call struct {
-	*mock.Call
-}
-
-// SaveEmailAndOtpByVerificationId is a helper method to define mock.On call
-//   - verificationId gocql.UUID
-//   - id gocql.UUID
-//   - email string
-//   - otp string
-func (_e *MockRepository_Expecter) SaveEmailAndOtpByVerificationId(verificationId any, id any, email any, otp any) *MockRepository_SaveEmailAndOtpByVerificationId_Call {
-	return &MockRepository_SaveEmailAndOtpByVerificationId_Call{Call: _e.mock.On("SaveEmailAndOtpByVerificationId", verificationId, id, email, otp)}
-}
-
-func (_c *MockRepository_SaveEmailAndOtpByVerificationId_Call) Run(run func(verificationId gocql.UUID, id gocql.UUID, email string, otp string)) *MockRepository_SaveEmailAndOtpByVerificationId_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 gocql.UUID
-		if args[0] != nil {
-			arg0 = args[0].(gocql.UUID)
-		}
-		var arg1 gocql.UUID
-		if args[1] != nil {
-			arg1 = args[1].(gocql.UUID)
-		}
-		var arg2 string
-		if args[2] != nil {
-			arg2 = args[2].(string)
-		}
-		var arg3 string
-		if args[3] != nil {
-			arg3 = args[3].(string)
-		}
-		run(
-			arg0,
-			arg1,
-			arg2,
-			arg3,
-		)
-	})
-	return _c
-}
-
-func (_c *MockRepository_SaveEmailAndOtpByVerificationId_Call) Return(err error) *MockRepository_SaveEmailAndOtpByVerificationId_Call {
-	_c.Call.Return(err)
-	return _c
-}
-
-func (_c *MockRepository_SaveEmailAndOtpByVerificationId_Call) RunAndReturn(run func(verificationId gocql.UUID, id gocql.UUID, email string, otp string) error) *MockRepository_SaveEmailAndOtpByVerificationId_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
 // SaveEmailBySessionId provides a mock function for the type MockRepository
 func (_mock *MockRepository) SaveEmailBySessionId(sessionId gocql.UUID, email string) error {
 	ret := _mock.Called(sessionId, email)
@@ -2125,39 +1990,49 @@ func (_c *MockRepository_SaveEmailLoginInfo_Call) RunAndReturn(run func(id gocql
 	return _c
 }
 
-// SaveNoPasswordEmailOTP provides a mock function for the type MockRepository
-func (_mock *MockRepository) SaveNoPasswordEmailOTP(ctx context.Context, verificationId gocql.UUID, email string, otp string, purpose string) error {
-	ret := _mock.Called(ctx, verificationId, email, otp, purpose)
+// SaveEmailOTP provides a mock function for the type MockRepository
+func (_mock *MockRepository) SaveEmailOTP(ctx context.Context, verificationId gocql.UUID, id gocql.UUID, email string, otp string, purpose string) (string, error) {
+	ret := _mock.Called(ctx, verificationId, id, email, otp, purpose)
 
 	if len(ret) == 0 {
-		panic("no return value specified for SaveNoPasswordEmailOTP")
+		panic("no return value specified for SaveEmailOTP")
 	}
 
-	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, gocql.UUID, string, string, string) error); ok {
-		r0 = returnFunc(ctx, verificationId, email, otp, purpose)
-	} else {
-		r0 = ret.Error(0)
+	var r0 string
+	var r1 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, gocql.UUID, gocql.UUID, string, string, string) (string, error)); ok {
+		return returnFunc(ctx, verificationId, id, email, otp, purpose)
 	}
-	return r0
+	if returnFunc, ok := ret.Get(0).(func(context.Context, gocql.UUID, gocql.UUID, string, string, string) string); ok {
+		r0 = returnFunc(ctx, verificationId, id, email, otp, purpose)
+	} else {
+		r0 = ret.Get(0).(string)
+	}
+	if returnFunc, ok := ret.Get(1).(func(context.Context, gocql.UUID, gocql.UUID, string, string, string) error); ok {
+		r1 = returnFunc(ctx, verificationId, id, email, otp, purpose)
+	} else {
+		r1 = ret.Error(1)
+	}
+	return r0, r1
 }
 
-// MockRepository_SaveNoPasswordEmailOTP_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveNoPasswordEmailOTP'
-type MockRepository_SaveNoPasswordEmailOTP_Call struct {
+// MockRepository_SaveEmailOTP_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SaveEmailOTP'
+type MockRepository_SaveEmailOTP_Call struct {
 	*mock.Call
 }
 
-// SaveNoPasswordEmailOTP is a helper method to define mock.On call
+// SaveEmailOTP is a helper method to define mock.On call
 //   - ctx context.Context
 //   - verificationId gocql.UUID
+//   - id gocql.UUID
 //   - email string
 //   - otp string
 //   - purpose string
-func (_e *MockRepository_Expecter) SaveNoPasswordEmailOTP(ctx any, verificationId any, email any, otp any, purpose any) *MockRepository_SaveNoPasswordEmailOTP_Call {
-	return &MockRepository_SaveNoPasswordEmailOTP_Call{Call: _e.mock.On("SaveNoPasswordEmailOTP", ctx, verificationId, email, otp, purpose)}
+func (_e *MockRepository_Expecter) SaveEmailOTP(ctx any, verificationId any, id any, email any, otp any, purpose any) *MockRepository_SaveEmailOTP_Call {
+	return &MockRepository_SaveEmailOTP_Call{Call: _e.mock.On("SaveEmailOTP", ctx, verificationId, id, email, otp, purpose)}
 }
 
-func (_c *MockRepository_SaveNoPasswordEmailOTP_Call) Run(run func(ctx context.Context, verificationId gocql.UUID, email string, otp string, purpose string)) *MockRepository_SaveNoPasswordEmailOTP_Call {
+func (_c *MockRepository_SaveEmailOTP_Call) Run(run func(ctx context.Context, verificationId gocql.UUID, id gocql.UUID, email string, otp string, purpose string)) *MockRepository_SaveEmailOTP_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -2167,9 +2042,9 @@ func (_c *MockRepository_SaveNoPasswordEmailOTP_Call) Run(run func(ctx context.C
 		if args[1] != nil {
 			arg1 = args[1].(gocql.UUID)
 		}
-		var arg2 string
+		var arg2 gocql.UUID
 		if args[2] != nil {
-			arg2 = args[2].(string)
+			arg2 = args[2].(gocql.UUID)
 		}
 		var arg3 string
 		if args[3] != nil {
@@ -2179,23 +2054,28 @@ func (_c *MockRepository_SaveNoPasswordEmailOTP_Call) Run(run func(ctx context.C
 		if args[4] != nil {
 			arg4 = args[4].(string)
 		}
+		var arg5 string
+		if args[5] != nil {
+			arg5 = args[5].(string)
+		}
 		run(
 			arg0,
 			arg1,
 			arg2,
 			arg3,
 			arg4,
+			arg5,
 		)
 	})
 	return _c
 }
 
-func (_c *MockRepository_SaveNoPasswordEmailOTP_Call) Return(err error) *MockRepository_SaveNoPasswordEmailOTP_Call {
-	_c.Call.Return(err)
+func (_c *MockRepository_SaveEmailOTP_Call) Return(stored string, err error) *MockRepository_SaveEmailOTP_Call {
+	_c.Call.Return(stored, err)
 	return _c
 }
 
-func (_c *MockRepository_SaveNoPasswordEmailOTP_Call) RunAndReturn(run func(ctx context.Context, verificationId gocql.UUID, email string, otp string, purpose string) error) *MockRepository_SaveNoPasswordEmailOTP_Call {
+func (_c *MockRepository_SaveEmailOTP_Call) RunAndReturn(run func(ctx context.Context, verificationId gocql.UUID, id gocql.UUID, email string, otp string, purpose string) (string, error)) *MockRepository_SaveEmailOTP_Call {
 	_c.Call.Return(run)
 	return _c
 }

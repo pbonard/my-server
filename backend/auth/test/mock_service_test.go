@@ -447,8 +447,8 @@ func (_c *MockService_GenerateAccessToken_Call) RunAndReturn(run func(refreshTok
 }
 
 // LoginWithEmail provides a mock function for the type MockService
-func (_mock *MockService) LoginWithEmail(email string, password string) (*dto.LoginWithEmailResponse, string, error) {
-	ret := _mock.Called(email, password)
+func (_mock *MockService) LoginWithEmail(ctx context.Context, email string, password string) (*dto.LoginWithEmailResponse, string, error) {
+	ret := _mock.Called(ctx, email, password)
 
 	if len(ret) == 0 {
 		panic("no return value specified for LoginWithEmail")
@@ -457,23 +457,23 @@ func (_mock *MockService) LoginWithEmail(email string, password string) (*dto.Lo
 	var r0 *dto.LoginWithEmailResponse
 	var r1 string
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(string, string) (*dto.LoginWithEmailResponse, string, error)); ok {
-		return returnFunc(email, password)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*dto.LoginWithEmailResponse, string, error)); ok {
+		return returnFunc(ctx, email, password)
 	}
-	if returnFunc, ok := ret.Get(0).(func(string, string) *dto.LoginWithEmailResponse); ok {
-		r0 = returnFunc(email, password)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *dto.LoginWithEmailResponse); ok {
+		r0 = returnFunc(ctx, email, password)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.LoginWithEmailResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(string, string) string); ok {
-		r1 = returnFunc(email, password)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) string); ok {
+		r1 = returnFunc(ctx, email, password)
 	} else {
 		r1 = ret.Get(1).(string)
 	}
-	if returnFunc, ok := ret.Get(2).(func(string, string) error); ok {
-		r2 = returnFunc(email, password)
+	if returnFunc, ok := ret.Get(2).(func(context.Context, string, string) error); ok {
+		r2 = returnFunc(ctx, email, password)
 	} else {
 		r2 = ret.Error(2)
 	}
@@ -486,25 +486,31 @@ type MockService_LoginWithEmail_Call struct {
 }
 
 // LoginWithEmail is a helper method to define mock.On call
+//   - ctx context.Context
 //   - email string
 //   - password string
-func (_e *MockService_Expecter) LoginWithEmail(email any, password any) *MockService_LoginWithEmail_Call {
-	return &MockService_LoginWithEmail_Call{Call: _e.mock.On("LoginWithEmail", email, password)}
+func (_e *MockService_Expecter) LoginWithEmail(ctx any, email any, password any) *MockService_LoginWithEmail_Call {
+	return &MockService_LoginWithEmail_Call{Call: _e.mock.On("LoginWithEmail", ctx, email, password)}
 }
 
-func (_c *MockService_LoginWithEmail_Call) Run(run func(email string, password string)) *MockService_LoginWithEmail_Call {
+func (_c *MockService_LoginWithEmail_Call) Run(run func(ctx context.Context, email string, password string)) *MockService_LoginWithEmail_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 string
+		var arg0 context.Context
 		if args[0] != nil {
-			arg0 = args[0].(string)
+			arg0 = args[0].(context.Context)
 		}
 		var arg1 string
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -515,7 +521,7 @@ func (_c *MockService_LoginWithEmail_Call) Return(loginWithEmailResponse *dto.Lo
 	return _c
 }
 
-func (_c *MockService_LoginWithEmail_Call) RunAndReturn(run func(email string, password string) (*dto.LoginWithEmailResponse, string, error)) *MockService_LoginWithEmail_Call {
+func (_c *MockService_LoginWithEmail_Call) RunAndReturn(run func(ctx context.Context, email string, password string) (*dto.LoginWithEmailResponse, string, error)) *MockService_LoginWithEmail_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -647,6 +653,63 @@ func (_c *MockService_RemoveJTI_Call) Return(err error) *MockService_RemoveJTI_C
 }
 
 func (_c *MockService_RemoveJTI_Call) RunAndReturn(run func(refreshToken string) error) *MockService_RemoveJTI_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// SendEmail provides a mock function for the type MockService
+func (_mock *MockService) SendEmail(ctx context.Context, e dto.SendEmailEvent) error {
+	ret := _mock.Called(ctx, e)
+
+	if len(ret) == 0 {
+		panic("no return value specified for SendEmail")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.SendEmailEvent) error); ok {
+		r0 = returnFunc(ctx, e)
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockService_SendEmail_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'SendEmail'
+type MockService_SendEmail_Call struct {
+	*mock.Call
+}
+
+// SendEmail is a helper method to define mock.On call
+//   - ctx context.Context
+//   - e dto.SendEmailEvent
+func (_e *MockService_Expecter) SendEmail(ctx any, e any) *MockService_SendEmail_Call {
+	return &MockService_SendEmail_Call{Call: _e.mock.On("SendEmail", ctx, e)}
+}
+
+func (_c *MockService_SendEmail_Call) Run(run func(ctx context.Context, e dto.SendEmailEvent)) *MockService_SendEmail_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		var arg0 context.Context
+		if args[0] != nil {
+			arg0 = args[0].(context.Context)
+		}
+		var arg1 dto.SendEmailEvent
+		if args[1] != nil {
+			arg1 = args[1].(dto.SendEmailEvent)
+		}
+		run(
+			arg0,
+			arg1,
+		)
+	})
+	return _c
+}
+
+func (_c *MockService_SendEmail_Call) Return(err error) *MockService_SendEmail_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockService_SendEmail_Call) RunAndReturn(run func(ctx context.Context, e dto.SendEmailEvent) error) *MockService_SendEmail_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -1067,8 +1130,8 @@ func (_c *MockService_StartNoPasswordEmailLogin_Call) RunAndReturn(run func(ctx 
 }
 
 // VerifyEmailOTP provides a mock function for the type MockService
-func (_mock *MockService) VerifyEmailOTP(otp string, verificationId uuid.UUID) (*dto.VerifyEmailOTPResponse, error) {
-	ret := _mock.Called(otp, verificationId)
+func (_mock *MockService) VerifyEmailOTP(ctx context.Context, otp string, verificationId uuid.UUID) (*dto.VerifyEmailOTPResponse, error) {
+	ret := _mock.Called(ctx, otp, verificationId)
 
 	if len(ret) == 0 {
 		panic("no return value specified for VerifyEmailOTP")
@@ -1076,18 +1139,18 @@ func (_mock *MockService) VerifyEmailOTP(otp string, verificationId uuid.UUID) (
 
 	var r0 *dto.VerifyEmailOTPResponse
 	var r1 error
-	if returnFunc, ok := ret.Get(0).(func(string, uuid.UUID) (*dto.VerifyEmailOTPResponse, error)); ok {
-		return returnFunc(otp, verificationId)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, uuid.UUID) (*dto.VerifyEmailOTPResponse, error)); ok {
+		return returnFunc(ctx, otp, verificationId)
 	}
-	if returnFunc, ok := ret.Get(0).(func(string, uuid.UUID) *dto.VerifyEmailOTPResponse); ok {
-		r0 = returnFunc(otp, verificationId)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, uuid.UUID) *dto.VerifyEmailOTPResponse); ok {
+		r0 = returnFunc(ctx, otp, verificationId)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.VerifyEmailOTPResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(string, uuid.UUID) error); ok {
-		r1 = returnFunc(otp, verificationId)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, uuid.UUID) error); ok {
+		r1 = returnFunc(ctx, otp, verificationId)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -1100,25 +1163,31 @@ type MockService_VerifyEmailOTP_Call struct {
 }
 
 // VerifyEmailOTP is a helper method to define mock.On call
+//   - ctx context.Context
 //   - otp string
 //   - verificationId uuid.UUID
-func (_e *MockService_Expecter) VerifyEmailOTP(otp any, verificationId any) *MockService_VerifyEmailOTP_Call {
-	return &MockService_VerifyEmailOTP_Call{Call: _e.mock.On("VerifyEmailOTP", otp, verificationId)}
+func (_e *MockService_Expecter) VerifyEmailOTP(ctx any, otp any, verificationId any) *MockService_VerifyEmailOTP_Call {
+	return &MockService_VerifyEmailOTP_Call{Call: _e.mock.On("VerifyEmailOTP", ctx, otp, verificationId)}
 }
 
-func (_c *MockService_VerifyEmailOTP_Call) Run(run func(otp string, verificationId uuid.UUID)) *MockService_VerifyEmailOTP_Call {
+func (_c *MockService_VerifyEmailOTP_Call) Run(run func(ctx context.Context, otp string, verificationId uuid.UUID)) *MockService_VerifyEmailOTP_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 string
+		var arg0 context.Context
 		if args[0] != nil {
-			arg0 = args[0].(string)
+			arg0 = args[0].(context.Context)
 		}
-		var arg1 uuid.UUID
+		var arg1 string
 		if args[1] != nil {
-			arg1 = args[1].(uuid.UUID)
+			arg1 = args[1].(string)
+		}
+		var arg2 uuid.UUID
+		if args[2] != nil {
+			arg2 = args[2].(uuid.UUID)
 		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -1129,7 +1198,7 @@ func (_c *MockService_VerifyEmailOTP_Call) Return(verifyEmailOTPResponse *dto.Ve
 	return _c
 }
 
-func (_c *MockService_VerifyEmailOTP_Call) RunAndReturn(run func(otp string, verificationId uuid.UUID) (*dto.VerifyEmailOTPResponse, error)) *MockService_VerifyEmailOTP_Call {
+func (_c *MockService_VerifyEmailOTP_Call) RunAndReturn(run func(ctx context.Context, otp string, verificationId uuid.UUID) (*dto.VerifyEmailOTPResponse, error)) *MockService_VerifyEmailOTP_Call {
 	_c.Call.Return(run)
 	return _c
 }

@@ -1,12 +1,17 @@
 package test
 
 import (
+	"backend/auth/internal/dto"
 	"backend/auth/internal/service"
+	"backend/common"
+	"backend/common/mocks"
 	"crypto/rand"
 	"crypto/rsa"
+	"encoding/json"
 	"testing"
 	"time"
 
+	"github.com/IBM/sarama"
 	gocql "github.com/apache/cassandra-gocql-driver/v2"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -35,6 +40,8 @@ type deps struct {
 	sms    *MockSMSClient
 	google *MockGoogleAuthClient
 	mailer *MockSMTPClient
+	// publishes the mails to the consumer
+	producer *mocks.MockSyncProducer
 }
 
 // bannedEmail is the one email the repository reports as banned, every other one signs up as before
@@ -42,13 +49,15 @@ const bannedEmail = "banned@example.com"
 
 func newService(t *testing.T) (service.Service, deps) {
 	t.Setenv("BUNDLE_IDENTIFIER", "com.example.app")
-	d := deps{NewMockRepository(t), NewMockSMSClient(t), NewMockGoogleAuthClient(t), NewMockSMTPClient(t)}
+	t.Setenv("PROFILE", "test")
+	d := deps{NewMockRepository(t), NewMockSMSClient(t), NewMockGoogleAuthClient(t), NewMockSMTPClient(t),
+		mocks.NewMockSyncProducer(t)}
 	d.repo.EXPECT().WasEmailBanned(mock.Anything, mock.MatchedBy(func(e string) bool { return e != bannedEmail })).
 		Return(false, nil).Maybe()
 	d.repo.EXPECT().WasEmailBanned(mock.Anything, bannedEmail).Return(true, nil).Maybe()
 	appleKeyFunc := func(*jwt.Token) (any, error) { return &keyApple.PublicKey, nil }
 	keys := service.Keys{PrivateKeyAT: keyAT, PrivateKeyRT: keyRT, PublicKeyRT: &keyRT.PublicKey}
-	return service.NewService(d.repo, keys, d.sms, d.google, appleKeyFunc, d.mailer), d
+	return service.NewService(d.repo, keys, d.sms, d.google, appleKeyFunc, d.mailer, d.producer), d
 }
 
 func sign(t *testing.T, key *rsa.PrivateKey, claims jwt.MapClaims) string {
@@ -71,21 +80,18 @@ func claims(t *testing.T, token string, key *rsa.PrivateKey) jwt.MapClaims {
 	return parsed.Claims.(jwt.MapClaims)
 }
 
-// expectMail catches the OTP mailed to to in a goroutine
-func expectMail(t *testing.T, mailer *MockSMTPClient, to string) <-chan string {
-	sent := make(chan string, 1)
-	mailer.EXPECT().SendOTP(to, mock.Anything).Run(func(_ string, otp string) { sent <- otp }).Return(nil)
-	return sent
-}
-
-func waitMail(t *testing.T, sent <-chan string) string {
-	select {
-	case msg := <-sent:
-		return msg
-	case <-time.After(2 * time.Second):
-		t.Fatal("otp mail was not sent")
-		return ""
-	}
+// expectEmail catches the send-email AuthEvent published to this auth's topic for to, read once the call returns
+func expectEmail(t *testing.T, p *mocks.MockSyncProducer, to string) *dto.SendEmailEvent {
+	var e dto.SendEmailEvent
+	p.EXPECT().Commit("test.auth", []byte(to), mock.Anything, mock.MatchedBy(func(headers []sarama.RecordHeader) bool {
+		return len(headers) == 1 && string(headers[0].Key) == common.TaskTypeHeader &&
+			string(headers[0].Value) == common.AuthTaskSendEmail
+	})).
+		Run(func(_ string, _, value []byte, _ []sarama.RecordHeader) {
+			require.NoError(t, json.Unmarshal(value, &e))
+		}).
+		Return(nil)
+	return &e
 }
 
 func gid(id uuid.UUID) gocql.UUID {

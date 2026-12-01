@@ -24,8 +24,11 @@ type Repository interface {
 	SaveEmailLoginInfo(id gocql.UUID, email, password string) error
 	VerifiedEmailExists(ctx context.Context, email string) (bool, error)
 	FindLoginInfoByEmail(email string) (emailVerified, phoneNumberVerified bool, id gocql.UUID, password, role string, err error)
-	SaveEmailAndOtpByVerificationId(verificationId, id gocql.UUID, email, otp string) error
-	FindEmailAndOTPByVerificationId(verificationId gocql.UUID) (id gocql.UUID, email string, otp string, err error)
+	ClaimEmailOTPCooldown(ctx context.Context, email string) error
+	SaveEmailOTP(ctx context.Context, verificationId, id gocql.UUID, email, otp, purpose string) (stored string, err error)
+	FindEmailOTP(ctx context.Context, verificationId gocql.UUID) (id gocql.UUID, email, otp, purpose string, attempts int, err error)
+	AddEmailOTPAttempt(ctx context.Context, verificationId gocql.UUID, attempts int) error
+	RemoveEmailOTP(ctx context.Context, verificationId gocql.UUID) error
 	MarkEmailVerified(id gocql.UUID, email string) error
 	SaveEmailBySessionId(sessionId gocql.UUID, email string) error
 	FindEmailBySessionId(sessionId gocql.UUID) (email string, err error)
@@ -49,11 +52,6 @@ type Repository interface {
 	BanEmail(ctx context.Context, email string) error
 	WasEmailBanned(ctx context.Context, email string) (bool, error)
 	SaveNonce(nonce string) error
-	ClaimNoPasswordEmailOTPCooldown(ctx context.Context, email string) error
-	SaveNoPasswordEmailOTP(ctx context.Context, verificationId gocql.UUID, email, otp, purpose string) error
-	FindNoPasswordEmailOTP(ctx context.Context, verificationId gocql.UUID) (email, otp, purpose string, attempts int, err error)
-	AddNoPasswordEmailOTPAttempt(ctx context.Context, verificationId gocql.UUID, attempts int) error
-	DeleteNoPasswordEmailOTP(ctx context.Context, verificationId gocql.UUID) error
 	FindTOTP(ctx context.Context, email string) (sealedSecret string, lastStep int64, err error)
 	SaveTOTPSetup(ctx context.Context, token gocql.UUID, email, sealedSecret, purpose string) error
 	FindTOTPSetup(ctx context.Context, token gocql.UUID) (email, sealedSecret, purpose string, err error)
@@ -117,15 +115,15 @@ func NewRepository() Repository {
 			verification_id uuid PRIMARY KEY, email text, phone_number text, otp text
 		);`,
 		`ALTER TABLE member_by_verification_id ADD IF NOT EXISTS id uuid;`,
+		// the codes of both email flows, with what they're for: the password flow's carry the member too
+		`ALTER TABLE member_by_verification_id ADD IF NOT EXISTS purpose text;`,
+		`ALTER TABLE member_by_verification_id ADD IF NOT EXISTS attempts int;`,
 		`CREATE TABLE IF NOT EXISTS member_by_session_id (
 			session_id uuid PRIMARY KEY, email text
 		);`,
 		`CREATE TABLE IF NOT EXISTS nonce (
     		nonce text PRIMARY KEY
     	);`,
-		`CREATE TABLE IF NOT EXISTS email_otp (
-			verification_id uuid PRIMARY KEY, email text, otp text, purpose text, attempts int
-		);`,
 		`CREATE TABLE IF NOT EXISTS email_otp_cooldown (
 			email text PRIMARY KEY
 		);`,

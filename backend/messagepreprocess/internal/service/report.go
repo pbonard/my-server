@@ -32,5 +32,5 @@ func (s *service) reportUser(ctx context.Context, reporterId, reportedId uuid.UU
 	// app, its PROFILE, so an auth only ever gets its own members. keyed by the member so their events stay ordered.
 	// a report past the limit asks again
 	headers := []sarama.RecordHeader{{Key: []byte(common.TaskTypeHeader), Value: []byte(common.AuthTaskBan)}}
-	return s.producer.Commit(common.AuthTopic(s.profile), reportedId[:], nil, headers)
+	return s.producer.Commit(common.PrefixAuthTopic(s.profile), reportedId[:], nil, headers)
 }

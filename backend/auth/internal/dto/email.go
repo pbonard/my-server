@@ -2,6 +2,17 @@ package dto
 
 import "github.com/google/uuid"
 
+// SendEmailEvent is the value of a send-email AuthEvent. it carries no code: the consumer makes it and stores it under
+// the verification id the request answered with
+type SendEmailEvent struct {
+	// one of constant.EmailPurpose*, picks the mail and is what its code is stored for
+	Purpose string `json:"purpose"`
+	Email   string `json:"email"`
+	// the member a code of the password flow verifies
+	MemberId       uuid.UUID `json:"memberId,omitzero"`
+	VerificationId uuid.UUID `json:"verificationId,omitzero"`
+}
+
 type SignInWithEmailRequest struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`

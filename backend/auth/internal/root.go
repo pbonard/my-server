@@ -33,11 +33,14 @@ func NewServer() {
 		log.Fatalf("Failed to create JWKS from Apple: %v", err)
 	}
 
-	s := service.NewService(r, service.LoadKeys(), client.NewSMSClient(), client.NewGoogleAuthClient(), appleJWKs.Keyfunc,
-		client.NewSMTPClient())
+	// publishes the mails of the service, and the retries of the consumer
+	p := producer.NewSyncProducer("auth-" + os.Getenv("PROFILE"))
 
-	// the AuthEvents of this app, like bans from chat's reports, beside the http server
-	go consumer.NewConsumer(s, producer.NewSyncProducer("auth-"+os.Getenv("PROFILE"))).Run()
+	s := service.NewService(r, service.LoadKeys(), client.NewSMSClient(), client.NewGoogleAuthClient(), appleJWKs.Keyfunc,
+		client.NewSMTPClient(), p)
+
+	// the AuthEvents of this app, like bans from chat's reports and its own mails, beside the http server
+	go consumer.NewConsumer(s, p).Run()
 
 	mux := http.NewServeMux()
 

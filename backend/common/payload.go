@@ -45,8 +45,12 @@ const TaskTypeHeader = "taskType"
 // AuthTaskBan is the taskType of an AuthEvent that bans a member: auth deletes their account and bans their phone number
 const AuthTaskBan = "ban"
 
-// AuthTopic is the topic of the auth of the app on the keyspace, the PROFILE env of a service
-func AuthTopic(keyspace string) string {
+// AuthTaskSendEmail is the taskType of an AuthEvent that mails a member: auth makes and stores the code a mail carries,
+// then sends it. which mail is the purpose in its value
+const AuthTaskSendEmail = "send-email"
+
+// PrefixAuthTopic is the topic of the auth of the app on the keyspace, the PROFILE env of a service
+func PrefixAuthTopic(keyspace string) string {
 	return keyspace + ".auth"
 }
 

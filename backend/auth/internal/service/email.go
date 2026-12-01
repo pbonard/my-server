@@ -1,16 +1,20 @@
 package service
 
 import (
+	"backend/auth/internal/constant"
 	"backend/auth/internal/dto"
 	"backend/auth/internal/repository"
+	"backend/common"
 	"context"
+	"crypto/rand"
+	"crypto/subtle"
 	"errors"
-	"log"
+	"fmt"
 	"log/slog"
-	"math/rand"
+	"math/big"
 	"regexp"
-	"strconv"
 
+	"github.com/IBM/sarama"
 	gocql "github.com/apache/cassandra-gocql-driver/v2"
 	"github.com/google/uuid"
 	_ "github.com/joho/godotenv/autoload"
@@ -66,15 +70,15 @@ func (s *service) CreateMemberByEmail(ctx context.Context, email, password strin
 		return nil, ErrInternalServer
 	}
 
-	vid, err := s.sendEmailOTP(id, email)
+	vid, err := s.requestEmailOTP(ctx, id, email, constant.EmailPurposeVerify)
 	if err != nil {
-		return nil, ErrInternalServer
+		return nil, err
 	}
 
 	return map[string]uuid.UUID{"verificationId": vid}, nil
 }
 
-func (s *service) LoginWithEmail(email, password string) (*dto.LoginWithEmailResponse, string /*refreshToken*/, error) {
+func (s *service) LoginWithEmail(ctx context.Context, email, password string) (*dto.LoginWithEmailResponse, string /*refreshToken*/, error) {
 	var resp dto.LoginWithEmailResponse
 
 	emailVerified, phoneNumberVerified, id, dbPassword, role, err :=
@@ -92,9 +96,9 @@ func (s *service) LoginWithEmail(email, password string) (*dto.LoginWithEmailRes
 	}
 
 	if !emailVerified {
-		resp.VerificationId, err = s.sendEmailOTP(id, email)
+		resp.VerificationId, err = s.requestEmailOTP(ctx, id, email, constant.EmailPurposeVerify)
 		if err != nil {
-			return nil, "", ErrInternalServer
+			return nil, "", err
 		}
 		return &resp, "", nil
 	}
@@ -132,42 +136,60 @@ func (s *service) LoginWithEmail(email, password string) (*dto.LoginWithEmailRes
 	return &resp, rt, nil
 }
 
-func (s *service) sendEmailOTP(id gocql.UUID, email string) (uuid.UUID, error) {
-	otp := strconv.Itoa(rand.Intn(900000) + 100000)
-	vid, err := gocql.RandomUUID()
+// requestEmailOTP asks the consumer for a code of purpose (constant.EmailPurposeVerify, Signup or Reset) for email, once
+// per cooldown, and returns the verification id the consumer stores it under. memberId is the member a code of the
+// password flow verifies, zero for the no password flow
+func (s *service) requestEmailOTP(ctx context.Context, memberId gocql.UUID, email, purpose string) (uuid.UUID, error) {
+	// before anything is published, so a second request inside the cooldown mails nothing
+	err := s.repository.ClaimEmailOTPCooldown(ctx, email)
+	if errors.Is(err, repository.ErrAlreadyExists) {
+		return uuid.UUID{}, ErrEmailOTPTooSoon
+	}
 	if err != nil {
-		slog.Error("fail to make random uuid for verification id",
-			"err", err,
-		)
 		return uuid.UUID{}, ErrInternalServer
 	}
-	err = s.repository.SaveEmailAndOtpByVerificationId(vid, id, email, otp)
+	vid, err := uuid.NewRandom()
+	if err != nil {
+		slog.Error("fail to make random uuid for verification id", "err", err)
+		return uuid.UUID{}, ErrInternalServer
+	}
+	// the consumer makes the code and stores it under vid before mailing it. keyed by the email, so the mails to one
+	// address go out in the order they were asked for
+	err = s.producer.Commit(s.authTopic, []byte(email), common.Marshal(dto.SendEmailEvent{
+		Purpose:        purpose,
+		Email:          email,
+		MemberId:       uuid.UUID(memberId),
+		VerificationId: vid,
+	}), []sarama.RecordHeader{{Key: []byte(common.TaskTypeHeader), Value: []byte(common.AuthTaskSendEmail)}})
 	if err != nil {
 		return uuid.UUID{}, ErrInternalServer
 	}
-	go func() {
-		err := s.smtpClient.SendOTP(email, otp)
-		if err != nil {
-			slog.Error("fail to send email OTP",
-				"err", err,
-			)
-		}
-	}()
-
-	return uuid.UUID(vid), nil
+	return vid, nil
 }
 
-func (s *service) VerifyEmailOTP(otp string, verificationId uuid.UUID) (*dto.VerifyEmailOTPResponse, error) {
-	id, email, dbOTP, err := s.repository.FindEmailAndOTPByVerificationId(gocql.UUID(verificationId))
+func (s *service) VerifyEmailOTP(ctx context.Context, otp string, verificationId uuid.UUID) (*dto.VerifyEmailOTPResponse, error) {
+	vid := gocql.UUID(verificationId)
+	id, email, dbOTP, purpose, attempts, err := s.repository.FindEmailOTP(ctx, vid)
 	if err != nil {
 		return nil, ErrVerifyEmailOTP
 	}
-	if otp != dbOTP {
-		log.Printf(
-			"code is not same with db code- received code: %v, db code: %v",
-			otp, dbOTP,
-		)
+	// an expired code can leave the attempts behind, or the id is of an SMS code: neither has a code to match. a code
+	// of the other email flow never works here
+	if dbOTP == "" || purpose != constant.EmailPurposeVerify || attempts >= constant.EmailOTPMaxAttempts {
 		return nil, ErrVerifyEmailOTP
+	}
+	// counted before comparing, so every guess is paid for even when requests arrive together
+	err = s.repository.AddEmailOTPAttempt(ctx, vid, attempts)
+	if err != nil {
+		return nil, ErrVerifyEmailOTP
+	}
+	if subtle.ConstantTimeCompare([]byte(otp), []byte(dbOTP)) != 1 {
+		return nil, ErrVerifyEmailOTP
+	}
+	// a matched code works once
+	err = s.repository.RemoveEmailOTP(ctx, vid)
+	if err != nil {
+		return nil, ErrInternalServer
 	}
 	err = s.repository.MarkEmailVerified(id, email)
 	if errors.Is(err, repository.ErrNotOwner) {
@@ -204,9 +226,9 @@ func (s *service) ForgetPassword(ctx context.Context, email string) (map[string]
 	if !emailVerified {
 		return nil, nil
 	}
-	vid, err := s.sendEmailOTP(id, email)
+	vid, err := s.requestEmailOTP(ctx, id, email, constant.EmailPurposeVerify)
 	if err != nil {
-		return nil, ErrInternalServer
+		return nil, err
 	}
 	return map[string]uuid.UUID{"verificationId": vid}, nil
 }
@@ -229,6 +251,36 @@ func (s *service) SetNewPassword(ctx context.Context, password string, sessionId
 		return err
 	}
 	return nil
+}
+
+// SendEmail makes and stores what a mail needs and sends it, from a send-email AuthEvent. the code is stored before
+// it's mailed, so a mailed code always works. a mail delivered again (a retry, or a redelivery) finds its row: the code
+// an earlier delivery stored is mailed again while it waits, so every mail of one request carries the same code, and
+// a used code isn't stored or mailed again
+func (s *service) SendEmail(ctx context.Context, e dto.SendEmailEvent) error {
+	switch e.Purpose {
+	case constant.EmailPurposeVerify, constant.EmailPurposeSignup, constant.EmailPurposeReset:
+		n, err := rand.Int(rand.Reader, big.NewInt(1000000))
+		if err != nil {
+			return err
+		}
+		stored, err := s.repository.SaveEmailOTP(ctx, gocql.UUID(e.VerificationId), gocql.UUID(e.MemberId), e.Email,
+			fmt.Sprintf("%06d", n.Int64()), e.Purpose)
+		if err != nil {
+			return err
+		}
+		if stored == "" {
+			slog.Info("email otp already used or expired, not mailed again", "purpose", e.Purpose)
+			return nil
+		}
+		return s.smtpClient.SendOTP(e.Email, stored)
+	case constant.EmailPurposeAuthenticatorChanged:
+		return s.smtpClient.SendAuthenticatorChanged(e.Email)
+	default:
+		// from a newer publisher than this auth: skipped rather than retried forever
+		slog.Warn("unknown email purpose", "purpose", e.Purpose)
+		return nil
+	}
 }
 
 var emailRegex = regexp.MustCompile(`^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$`)

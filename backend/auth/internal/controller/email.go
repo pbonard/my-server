@@ -166,7 +166,7 @@ func (c *Controller) loginWithEmail(w http.ResponseWriter, r *http.Request) {
 		handleError(w, err)
 		return
 	}
-	result, rt, err := c.service.LoginWithEmail(req.Email, req.Password)
+	result, rt, err := c.service.LoginWithEmail(r.Context(), req.Email, req.Password)
 	if err != nil {
 		handleError(w, err)
 		return
@@ -196,7 +196,7 @@ func (c *Controller) verifyEmailOTP(w http.ResponseWriter, r *http.Request) {
 		handleError(w, err)
 		return
 	}
-	result, err := c.service.VerifyEmailOTP(req.OTP, req.VerificationId)
+	result, err := c.service.VerifyEmailOTP(r.Context(), req.OTP, req.VerificationId)
 	if err != nil {
 		handleError(w, err)
 		return
