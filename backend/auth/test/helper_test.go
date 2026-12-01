@@ -80,12 +80,12 @@ func claims(t *testing.T, token string, key *rsa.PrivateKey) jwt.MapClaims {
 	return parsed.Claims.(jwt.MapClaims)
 }
 
-// expectEmail catches the send-email AuthEvent of taskType published to this auth's topic for to, read once the call
-// returns
-func expectEmail(t *testing.T, p *mocks.MockSyncProducer, to, taskType string) *dto.SendEmailEvent {
+// expectEmail catches the send-email AuthEvent published to this auth's topic for to, read once the call returns
+func expectEmail(t *testing.T, p *mocks.MockSyncProducer, to string) *dto.SendEmailEvent {
 	var e dto.SendEmailEvent
 	p.EXPECT().Commit("test.auth", []byte(to), mock.Anything, mock.MatchedBy(func(headers []sarama.RecordHeader) bool {
-		return len(headers) == 1 && string(headers[0].Key) == common.TaskTypeHeader && string(headers[0].Value) == taskType
+		return len(headers) == 1 && string(headers[0].Key) == common.TaskTypeHeader &&
+			string(headers[0].Value) == common.AuthTaskSendEmail
 	})).
 		Run(func(_ string, _, value []byte, _ []sarama.RecordHeader) {
 			require.NoError(t, json.Unmarshal(value, &e))

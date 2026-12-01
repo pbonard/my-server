@@ -36,7 +36,7 @@ type Service interface {
 	RemoveJTI(refreshToken string) error
 	DeleteAccount(ctx context.Context, refreshToken string) error
 	BanMember(ctx context.Context, id uuid.UUID) error
-	SendEmail(ctx context.Context, purpose string, e dto.SendEmailEvent) error
+	SendEmail(ctx context.Context, e dto.SendEmailEvent) error
 }
 
 type service struct {

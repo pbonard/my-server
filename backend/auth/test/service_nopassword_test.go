@@ -6,7 +6,6 @@ import (
 	"backend/auth/internal/repository"
 	"backend/auth/internal/service"
 	"backend/auth/internal/totp"
-	"backend/common"
 	"context"
 	"crypto/hmac"
 	"crypto/sha1"
@@ -113,7 +112,7 @@ func TestStartNoPasswordEmailLogin(t *testing.T) {
 		d.repo.EXPECT().FindTOTP(mock.Anything, email).Return("", int64(0), gocql.ErrNotFound)
 		d.repo.EXPECT().FindLoginInfoByEmail(email).Return(false, false, gocql.UUID{}, "", "", gocql.ErrNotFound)
 		d.repo.EXPECT().ClaimNoPasswordEmailOTPCooldown(mock.Anything, email).Return(nil)
-		published := expectEmail(t, d.producer, email, common.AuthTaskSendEmailSignup)
+		published := expectEmail(t, d.producer, email)
 
 		res, err := s.StartNoPasswordEmailLogin(context.Background(), "  ALICE@example.com ")
 
@@ -123,6 +122,7 @@ func TestStartNoPasswordEmailLogin(t *testing.T) {
 		assert.Equal(t, dto.SendEmailEvent{
 			Email:          email,
 			VerificationId: res.VerificationId,
+			Purpose:        constant.EmailPurposeSignup,
 		}, *published)
 	})
 	t.Run("a failed publish is an internal error", func(t *testing.T) {
@@ -395,13 +395,14 @@ func TestStartAuthenticatorReset(t *testing.T) {
 		s, d := newNoPasswordService(t)
 		d.repo.EXPECT().FindTOTP(mock.Anything, email).Return("sealed", int64(1), nil)
 		d.repo.EXPECT().ClaimNoPasswordEmailOTPCooldown(mock.Anything, email).Return(nil)
-		published := expectEmail(t, d.producer, email, common.AuthTaskSendEmailReset)
+		published := expectEmail(t, d.producer, email)
 
 		res, err := s.StartAuthenticatorReset(context.Background(), "  ALICE@example.com ")
 
 		require.NoError(t, err)
 		assert.NotEqual(t, uuid.Nil, res.VerificationId)
 		assert.Equal(t, res.VerificationId, published.VerificationId)
+		assert.Equal(t, constant.EmailPurposeReset, published.Purpose)
 	})
 }
 
@@ -475,7 +476,7 @@ func TestConfirmTOTPSetup_reset(t *testing.T) {
 		d.repo.EXPECT().AddTOTPAttempt(mock.Anything, email, 0).Return(nil)
 		d.repo.EXPECT().ReplaceTOTP(mock.Anything, email, sealed, step).Return(nil)
 		cleared := d.repo.EXPECT().ClearRefreshTokenJTIsById(mock.Anything, gid(id)).Return(nil).Call
-		told := expectEmail(t, d.producer, email, common.AuthTaskSendEmailAuthenticatorChanged)
+		told := expectEmail(t, d.producer, email)
 		d.repo.EXPECT().DeleteTOTPSetup(mock.Anything, gid(token)).Return(nil)
 		d.repo.EXPECT().DeleteTOTPAttempts(mock.Anything, email).Return(nil)
 		d.repo.EXPECT().FindLoginInfoByEmail(email).Return(true, false, gid(id), "", "user", nil)
@@ -489,6 +490,6 @@ func TestConfirmTOTPSetup_reset(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, id.String(), claims(t, resp.AccessToken, keyAT)["sub"])
 		assert.NotEmpty(t, rt)
-		assert.Equal(t, dto.SendEmailEvent{Email: email}, *told)
+		assert.Equal(t, dto.SendEmailEvent{Purpose: constant.EmailPurposeAuthenticatorChanged, Email: email}, *told)
 	})
 }

@@ -47,7 +47,7 @@ func (s *service) StartNoPasswordEmailLogin(ctx context.Context, email string) (
 	if err = s.checkEmailNotBanned(ctx, email); err != nil {
 		return nil, err
 	}
-	vid, err := s.sendNoPasswordEmailOTP(ctx, email, common.AuthTaskSendEmailSignup)
+	vid, err := s.sendNoPasswordEmailOTP(ctx, email, constant.EmailPurposeSignup)
 	if err != nil {
 		return nil, err
 	}
@@ -65,15 +65,15 @@ func (s *service) StartAuthenticatorReset(ctx context.Context, email string) (*d
 	if err != nil {
 		return nil, ErrInternalServer
 	}
-	vid, err := s.sendNoPasswordEmailOTP(ctx, email, common.AuthTaskSendEmailReset)
+	vid, err := s.sendNoPasswordEmailOTP(ctx, email, constant.EmailPurposeReset)
 	if err != nil {
 		return nil, err
 	}
 	return &dto.StartAuthenticatorResetResponse{VerificationId: uuid.UUID(vid)}, nil
 }
 
-// sendNoPasswordEmailOTP asks the consumer for the mail of taskType, common.AuthTaskSendEmailSignup or Reset
-func (s *service) sendNoPasswordEmailOTP(ctx context.Context, email, taskType string) (gocql.UUID, error) {
+// sendNoPasswordEmailOTP asks the consumer for a code for purpose, constant.EmailPurposeSignup or Reset
+func (s *service) sendNoPasswordEmailOTP(ctx context.Context, email, purpose string) (gocql.UUID, error) {
 	err := s.repository.ClaimNoPasswordEmailOTPCooldown(ctx, email)
 	if errors.Is(err, repository.ErrAlreadyExists) {
 		return gocql.UUID{}, ErrEmailOTPTooSoon
@@ -89,9 +89,10 @@ func (s *service) sendNoPasswordEmailOTP(ctx context.Context, email, taskType st
 	// the consumer makes the code and stores it under vid before mailing it. keyed by the email, so the mails to one
 	// address go out in the order they were asked for
 	err = s.producer.Commit(s.authTopic, []byte(email), common.Marshal(dto.SendEmailEvent{
+		Purpose:        purpose,
 		Email:          email,
 		VerificationId: uuid.UUID(vid),
-	}), []sarama.RecordHeader{{Key: []byte(common.TaskTypeHeader), Value: []byte(taskType)}})
+	}), []sarama.RecordHeader{{Key: []byte(common.TaskTypeHeader), Value: []byte(common.AuthTaskSendEmail)}})
 	if err != nil {
 		return gocql.UUID{}, ErrInternalServer
 	}
@@ -220,8 +221,10 @@ func (s *service) ConfirmTOTPSetup(ctx context.Context, setupToken uuid.UUID, co
 			}
 		}
 		// the owner must hear of it: a failed publish fails the request, which can be retried
-		err = s.producer.Commit(s.authTopic, []byte(email), common.Marshal(dto.SendEmailEvent{Email: email}),
-			[]sarama.RecordHeader{{Key: []byte(common.TaskTypeHeader), Value: []byte(common.AuthTaskSendEmailAuthenticatorChanged)}})
+		err = s.producer.Commit(s.authTopic, []byte(email), common.Marshal(dto.SendEmailEvent{
+			Purpose: constant.EmailPurposeAuthenticatorChanged,
+			Email:   email,
+		}), []sarama.RecordHeader{{Key: []byte(common.TaskTypeHeader), Value: []byte(common.AuthTaskSendEmail)}})
 		if err != nil {
 			return nil, "", ErrInternalServer
 		}

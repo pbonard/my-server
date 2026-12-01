@@ -147,10 +147,11 @@ func (s *service) sendEmailOTP(id gocql.UUID, email string) (uuid.UUID, error) {
 	// the consumer makes the code and stores it under vid before mailing it. keyed by the email, so the mails to one
 	// address go out in the order they were asked for
 	err = s.producer.Commit(s.authTopic, []byte(email), common.Marshal(dto.SendEmailEvent{
+		Purpose:        constant.EmailPurposeVerify,
 		Email:          email,
 		MemberId:       uuid.UUID(id),
 		VerificationId: uuid.UUID(vid),
-	}), []sarama.RecordHeader{{Key: []byte(common.TaskTypeHeader), Value: []byte(common.AuthTaskSendEmailVerify)}})
+	}), []sarama.RecordHeader{{Key: []byte(common.TaskTypeHeader), Value: []byte(common.AuthTaskSendEmail)}})
 	if err != nil {
 		return uuid.UUID{}, ErrInternalServer
 	}
@@ -243,32 +244,32 @@ func (s *service) SetNewPassword(ctx context.Context, password string, sessionId
 	return nil
 }
 
-// SendEmail makes and stores what a mail needs and sends it, from a send-email AuthEvent, purpose is what its taskType
-// mails (constant.EmailPurpose*) and what its code is stored for. the code is stored before
+// SendEmail makes and stores what a mail needs and sends it, from a send-email AuthEvent. the code is stored before
 // it's mailed, so a mailed code always works. a mail delivered again (a retry, or a redelivery) finds its row: the code
 // an earlier delivery stored is mailed again while it waits, so every mail of one request carries the same code, and
 // a used code isn't stored or mailed again
-func (s *service) SendEmail(ctx context.Context, purpose string, e dto.SendEmailEvent) error {
-	switch purpose {
+func (s *service) SendEmail(ctx context.Context, e dto.SendEmailEvent) error {
+	switch e.Purpose {
 	case constant.EmailPurposeVerify, constant.EmailPurposeSignup, constant.EmailPurposeReset:
 		n, err := rand.Int(rand.Reader, big.NewInt(1000000))
 		if err != nil {
 			return err
 		}
 		stored, err := s.repository.SaveEmailOTP(ctx, gocql.UUID(e.VerificationId), gocql.UUID(e.MemberId), e.Email,
-			fmt.Sprintf("%06d", n.Int64()), purpose)
+			fmt.Sprintf("%06d", n.Int64()), e.Purpose)
 		if err != nil {
 			return err
 		}
 		if stored == "" {
-			slog.Info("email otp already used or expired, not mailed again", "purpose", purpose)
+			slog.Info("email otp already used or expired, not mailed again", "purpose", e.Purpose)
 			return nil
 		}
 		return s.smtpClient.SendOTP(e.Email, stored)
 	case constant.EmailPurposeAuthenticatorChanged:
 		return s.smtpClient.SendAuthenticatorChanged(e.Email)
 	default:
-		slog.Warn("unknown email purpose", "purpose", purpose)
+		// from a newer publisher than this auth: skipped rather than retried forever
+		slog.Warn("unknown email purpose", "purpose", e.Purpose)
 		return nil
 	}
 }

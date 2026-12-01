@@ -652,16 +652,16 @@ func (_c *MockService_RemoveJTI_Call) RunAndReturn(run func(refreshToken string)
 }
 
 // SendEmail provides a mock function for the type MockService
-func (_mock *MockService) SendEmail(ctx context.Context, purpose string, e dto.SendEmailEvent) error {
-	ret := _mock.Called(ctx, purpose, e)
+func (_mock *MockService) SendEmail(ctx context.Context, e dto.SendEmailEvent) error {
+	ret := _mock.Called(ctx, e)
 
 	if len(ret) == 0 {
 		panic("no return value specified for SendEmail")
 	}
 
 	var r0 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, string, dto.SendEmailEvent) error); ok {
-		r0 = returnFunc(ctx, purpose, e)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, dto.SendEmailEvent) error); ok {
+		r0 = returnFunc(ctx, e)
 	} else {
 		r0 = ret.Error(0)
 	}
@@ -675,30 +675,24 @@ type MockService_SendEmail_Call struct {
 
 // SendEmail is a helper method to define mock.On call
 //   - ctx context.Context
-//   - purpose string
 //   - e dto.SendEmailEvent
-func (_e *MockService_Expecter) SendEmail(ctx any, purpose any, e any) *MockService_SendEmail_Call {
-	return &MockService_SendEmail_Call{Call: _e.mock.On("SendEmail", ctx, purpose, e)}
+func (_e *MockService_Expecter) SendEmail(ctx any, e any) *MockService_SendEmail_Call {
+	return &MockService_SendEmail_Call{Call: _e.mock.On("SendEmail", ctx, e)}
 }
 
-func (_c *MockService_SendEmail_Call) Run(run func(ctx context.Context, purpose string, e dto.SendEmailEvent)) *MockService_SendEmail_Call {
+func (_c *MockService_SendEmail_Call) Run(run func(ctx context.Context, e dto.SendEmailEvent)) *MockService_SendEmail_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
 			arg0 = args[0].(context.Context)
 		}
-		var arg1 string
+		var arg1 dto.SendEmailEvent
 		if args[1] != nil {
-			arg1 = args[1].(string)
-		}
-		var arg2 dto.SendEmailEvent
-		if args[2] != nil {
-			arg2 = args[2].(dto.SendEmailEvent)
+			arg1 = args[1].(dto.SendEmailEvent)
 		}
 		run(
 			arg0,
 			arg1,
-			arg2,
 		)
 	})
 	return _c
@@ -709,7 +703,7 @@ func (_c *MockService_SendEmail_Call) Return(err error) *MockService_SendEmail_C
 	return _c
 }
 
-func (_c *MockService_SendEmail_Call) RunAndReturn(run func(ctx context.Context, purpose string, e dto.SendEmailEvent) error) *MockService_SendEmail_Call {
+func (_c *MockService_SendEmail_Call) RunAndReturn(run func(ctx context.Context, e dto.SendEmailEvent) error) *MockService_SendEmail_Call {
 	_c.Call.Return(run)
 	return _c
 }

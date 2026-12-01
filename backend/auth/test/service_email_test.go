@@ -4,7 +4,6 @@ import (
 	"backend/auth/internal/constant"
 	"backend/auth/internal/repository"
 	"backend/auth/internal/service"
-	"backend/common"
 	"context"
 	"errors"
 	"testing"
@@ -67,11 +66,12 @@ func TestCreateMemberByEmail_savesHashedPasswordAndPublishesOTP(t *testing.T) {
 	d.repo.EXPECT().SaveEmailLoginInfo(mock.Anything, email, mock.MatchedBy(func(hashed string) bool {
 		return bcrypt.CompareHashAndPassword([]byte(hashed), []byte("password123")) == nil
 	})).Run(func(id gocql.UUID, _ string, _ string) { memberId = id }).Return(nil)
-	published := expectEmail(t, d.producer, email, common.AuthTaskSendEmailVerify)
+	published := expectEmail(t, d.producer, email)
 
 	resp, err := s.CreateMemberByEmail(context.Background(), email, "password123")
 
 	require.NoError(t, err)
+	assert.Equal(t, constant.EmailPurposeVerify, published.Purpose)
 	assert.Equal(t, uuid.UUID(memberId), published.MemberId)
 	assert.Equal(t, published.VerificationId, resp["verificationId"])
 }
@@ -108,7 +108,7 @@ func TestLoginWithEmail(t *testing.T) {
 	t.Run("unverified email gets a new OTP", func(t *testing.T) {
 		s, d := newService(t)
 		d.repo.EXPECT().FindLoginInfoByEmail(email).Return(false, false, gid(id), hash(t, "password123"), "user", nil)
-		published := expectEmail(t, d.producer, email, common.AuthTaskSendEmailVerify)
+		published := expectEmail(t, d.producer, email)
 
 		resp, rt, err := s.LoginWithEmail(email, "password123")
 
@@ -241,7 +241,7 @@ func TestForgetPassword_bindsOTPToTheMember(t *testing.T) {
 	s, d := newService(t)
 	id := uuid.New()
 	d.repo.EXPECT().FindLoginInfoByEmail(email).Return(true, true, gid(id), "", "user", nil)
-	published := expectEmail(t, d.producer, email, common.AuthTaskSendEmailVerify)
+	published := expectEmail(t, d.producer, email)
 
 	resp, err := s.ForgetPassword(context.Background(), email)
 

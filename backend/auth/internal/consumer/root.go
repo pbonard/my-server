@@ -1,7 +1,6 @@
 package consumer
 
 import (
-	"backend/auth/internal/constant"
 	"backend/auth/internal/dto"
 	"backend/auth/internal/service"
 	"backend/common"
@@ -110,14 +109,6 @@ func (c *Consumer) ConsumeClaim(session sarama.ConsumerGroupSession, claim saram
 	}
 }
 
-// emailPurposes is what each send-email taskType mails, and what the code it carries is stored for
-var emailPurposes = map[string]string{
-	common.AuthTaskSendEmailVerify:               constant.EmailPurposeVerify,
-	common.AuthTaskSendEmailSignup:               constant.EmailPurposeSignup,
-	common.AuthTaskSendEmailReset:                constant.EmailPurposeReset,
-	common.AuthTaskSendEmailAuthenticatorChanged: constant.EmailPurposeAuthenticatorChanged,
-}
-
 func (c *Consumer) distinguishMessage(ctx context.Context, message *sarama.ConsumerMessage) error {
 	for _, h := range message.Headers {
 		// a copy re-sent for another group's retry, this group handles the original record itself
@@ -143,14 +134,13 @@ func (c *Consumer) distinguishMessage(ctx context.Context, message *sarama.Consu
 			return nil
 		}
 		err = c.service.BanMember(ctx, id)
-	case common.AuthTaskSendEmailVerify, common.AuthTaskSendEmailSignup, common.AuthTaskSendEmailReset,
-		common.AuthTaskSendEmailAuthenticatorChanged:
+	case common.AuthTaskSendEmail:
 		var e dto.SendEmailEvent
 		if parseErr := json.Unmarshal(message.Value, &e); parseErr != nil {
 			slog.Error("fail to parse the email to send", "err", parseErr)
 			return nil
 		}
-		err = c.service.SendEmail(ctx, emailPurposes[taskType], e)
+		err = c.service.SendEmail(ctx, e)
 	default:
 		// none, or from a newer publisher than this auth: skipped rather than retried forever
 		slog.Warn("unknown auth task type", "taskType", taskType)

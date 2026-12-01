@@ -31,7 +31,7 @@ func TestSendEmail(t *testing.T) {
 		d.mailer.EXPECT().SendOTP(email, mock.Anything).
 			Run(func(_, otp string) { assert.Equal(t, made, otp) }).Return(nil).NotBefore(saved)
 
-		err := s.SendEmail(ctx, constant.EmailPurposeVerify, dto.SendEmailEvent{Email: email, MemberId: id, VerificationId: vid})
+		err := s.SendEmail(ctx, dto.SendEmailEvent{Purpose: constant.EmailPurposeVerify, Email: email, MemberId: id, VerificationId: vid})
 
 		assert.NoError(t, err)
 	})
@@ -41,7 +41,7 @@ func TestSendEmail(t *testing.T) {
 			RunAndReturn(storeNew).Call
 		d.mailer.EXPECT().SendOTP(email, sixDigits).NotBefore(saved).Return(nil)
 
-		err := s.SendEmail(ctx, constant.EmailPurposeReset, dto.SendEmailEvent{Email: email, VerificationId: vid})
+		err := s.SendEmail(ctx, dto.SendEmailEvent{Purpose: constant.EmailPurposeReset, Email: email, VerificationId: vid})
 
 		assert.NoError(t, err)
 	})
@@ -51,7 +51,7 @@ func TestSendEmail(t *testing.T) {
 			Return("654321", nil)
 		d.mailer.EXPECT().SendOTP(email, "654321").Return(nil)
 
-		err := s.SendEmail(ctx, constant.EmailPurposeSignup, dto.SendEmailEvent{Email: email, VerificationId: vid})
+		err := s.SendEmail(ctx, dto.SendEmailEvent{Purpose: constant.EmailPurposeSignup, Email: email, VerificationId: vid})
 
 		assert.NoError(t, err)
 	})
@@ -61,7 +61,7 @@ func TestSendEmail(t *testing.T) {
 		d.repo.EXPECT().SaveEmailOTP(mock.Anything, gid(vid), gocql.UUID{}, email, sixDigits, constant.EmailPurposeSignup).
 			Return("", nil)
 
-		err := s.SendEmail(ctx, constant.EmailPurposeSignup, dto.SendEmailEvent{Email: email, VerificationId: vid})
+		err := s.SendEmail(ctx, dto.SendEmailEvent{Purpose: constant.EmailPurposeSignup, Email: email, VerificationId: vid})
 
 		assert.NoError(t, err)
 	})
@@ -70,7 +70,7 @@ func TestSendEmail(t *testing.T) {
 		d.repo.EXPECT().SaveEmailOTP(mock.Anything, gid(vid), gocql.UUID{}, email, sixDigits, constant.EmailPurposeSignup).
 			Return("", errDown)
 
-		err := s.SendEmail(ctx, constant.EmailPurposeSignup, dto.SendEmailEvent{Email: email, VerificationId: vid})
+		err := s.SendEmail(ctx, dto.SendEmailEvent{Purpose: constant.EmailPurposeSignup, Email: email, VerificationId: vid})
 
 		assert.ErrorIs(t, err, errDown)
 	})
@@ -80,7 +80,7 @@ func TestSendEmail(t *testing.T) {
 			RunAndReturn(storeNew)
 		d.mailer.EXPECT().SendOTP(email, sixDigits).Return(errDown)
 
-		err := s.SendEmail(ctx, constant.EmailPurposeVerify, dto.SendEmailEvent{Email: email, MemberId: id, VerificationId: vid})
+		err := s.SendEmail(ctx, dto.SendEmailEvent{Purpose: constant.EmailPurposeVerify, Email: email, MemberId: id, VerificationId: vid})
 
 		assert.ErrorIs(t, err, errDown)
 	})
@@ -88,13 +88,13 @@ func TestSendEmail(t *testing.T) {
 		s, d := newService(t)
 		d.mailer.EXPECT().SendAuthenticatorChanged(email).Return(nil)
 
-		err := s.SendEmail(ctx, constant.EmailPurposeAuthenticatorChanged, dto.SendEmailEvent{Email: email})
+		err := s.SendEmail(ctx, dto.SendEmailEvent{Purpose: constant.EmailPurposeAuthenticatorChanged, Email: email})
 
 		assert.NoError(t, err)
 	})
 	t.Run("an unknown purpose is skipped, not retried", func(t *testing.T) {
 		s, _ := newService(t)
 
-		assert.NoError(t, s.SendEmail(ctx, "newer", dto.SendEmailEvent{Email: email}))
+		assert.NoError(t, s.SendEmail(ctx, dto.SendEmailEvent{Purpose: "newer", Email: email}))
 	})
 }

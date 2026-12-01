@@ -45,18 +45,9 @@ const TaskTypeHeader = "taskType"
 // AuthTaskBan is the taskType of an AuthEvent that bans a member: auth deletes their account and bans their phone number
 const AuthTaskBan = "ban"
 
-// the taskTypes of the AuthEvents that mail a member, one per mail: auth makes and stores the code a mail carries, then
-// sends it
-const (
-	// a code of the password flow, verifying the email of a member
-	AuthTaskSendEmailVerify = "send-email-verify"
-	// a code of the no password flow, for a first authenticator
-	AuthTaskSendEmailSignup = "send-email-signup"
-	// a code of the no password flow, replacing a lost authenticator
-	AuthTaskSendEmailReset = "send-email-reset"
-	// tells the owner a new authenticator replaced the old one, carries no code
-	AuthTaskSendEmailAuthenticatorChanged = "send-email-authenticator-changed"
-)
+// AuthTaskSendEmail is the taskType of an AuthEvent that mails a member: auth makes and stores the code a mail carries,
+// then sends it. which mail is the purpose in its value
+const AuthTaskSendEmail = "send-email"
 
 // PrefixAuthTopic is the topic of the auth of the app on the keyspace, the PROFILE env of a service
 func PrefixAuthTopic(keyspace string) string {
