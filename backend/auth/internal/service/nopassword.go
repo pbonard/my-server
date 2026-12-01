@@ -5,19 +5,19 @@ import (
 	"backend/auth/internal/dto"
 	"backend/auth/internal/repository"
 	"backend/auth/internal/totp"
+	"backend/common"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base32"
 	"encoding/base64"
 	"errors"
-	"fmt"
 	"log/slog"
-	"math/big"
 	"net/url"
 	"strings"
 	"time"
 
+	"github.com/IBM/sarama"
 	gocql "github.com/apache/cassandra-gocql-driver/v2"
 	"github.com/google/uuid"
 	"rsc.io/qr"
@@ -47,7 +47,7 @@ func (s *service) StartNoPasswordEmailLogin(ctx context.Context, email string) (
 	if err = s.checkEmailNotBanned(ctx, email); err != nil {
 		return nil, err
 	}
-	vid, err := s.sendNoPasswordEmailOTP(ctx, email, constant.OTPPurposeSignup)
+	vid, err := s.sendNoPasswordEmailOTP(ctx, email, common.AuthTaskSendEmailSignup)
 	if err != nil {
 		return nil, err
 	}
@@ -65,14 +65,15 @@ func (s *service) StartAuthenticatorReset(ctx context.Context, email string) (*d
 	if err != nil {
 		return nil, ErrInternalServer
 	}
-	vid, err := s.sendNoPasswordEmailOTP(ctx, email, constant.OTPPurposeReset)
+	vid, err := s.sendNoPasswordEmailOTP(ctx, email, common.AuthTaskSendEmailReset)
 	if err != nil {
 		return nil, err
 	}
 	return &dto.StartAuthenticatorResetResponse{VerificationId: uuid.UUID(vid)}, nil
 }
 
-func (s *service) sendNoPasswordEmailOTP(ctx context.Context, email, purpose string) (gocql.UUID, error) {
+// sendNoPasswordEmailOTP asks the consumer for the mail of taskType, common.AuthTaskSendEmailSignup or Reset
+func (s *service) sendNoPasswordEmailOTP(ctx context.Context, email, taskType string) (gocql.UUID, error) {
 	err := s.repository.ClaimNoPasswordEmailOTPCooldown(ctx, email)
 	if errors.Is(err, repository.ErrAlreadyExists) {
 		return gocql.UUID{}, ErrEmailOTPTooSoon
@@ -80,27 +81,20 @@ func (s *service) sendNoPasswordEmailOTP(ctx context.Context, email, purpose str
 	if err != nil {
 		return gocql.UUID{}, ErrInternalServer
 	}
-	n, err := rand.Int(rand.Reader, big.NewInt(1000000))
-	if err != nil {
-		slog.Error("fail to create email otp", "err", err)
-		return gocql.UUID{}, ErrInternalServer
-	}
-	otp := fmt.Sprintf("%06d", n.Int64())
 	vid, err := gocql.RandomUUID()
 	if err != nil {
 		slog.Error("fail to make random uuid for verification id", "err", err)
 		return gocql.UUID{}, ErrInternalServer
 	}
-	err = s.repository.SaveNoPasswordEmailOTP(ctx, vid, email, otp, purpose)
+	// the consumer makes the code and stores it under vid before mailing it. keyed by the email, so the mails to one
+	// address go out in the order they were asked for
+	err = s.producer.Commit(s.authTopic, []byte(email), common.Marshal(dto.SendEmailEvent{
+		Email:          email,
+		VerificationId: uuid.UUID(vid),
+	}), []sarama.RecordHeader{{Key: []byte(common.TaskTypeHeader), Value: []byte(taskType)}})
 	if err != nil {
 		return gocql.UUID{}, ErrInternalServer
 	}
-	go func() {
-		err := s.smtpClient.SendOTP(email, otp)
-		if err != nil {
-			slog.Error("fail to send email otp", "err", err)
-		}
-	}()
 	return vid, nil
 }
 
@@ -108,22 +102,25 @@ func (s *service) sendNoPasswordEmailOTP(ctx context.Context, email, purpose str
 // confirming the setup does. What the setup is for comes from what the code was mailed for
 func (s *service) VerifyNoPasswordEmailOTP(ctx context.Context, verificationId uuid.UUID, otp string) (*dto.TOTPSetupResponse, error) {
 	vid := gocql.UUID(verificationId)
-	email, dbOTP, purpose, attempts, err := s.repository.FindNoPasswordEmailOTP(ctx, vid)
+	_, email, dbOTP, purpose, attempts, err := s.repository.FindEmailOTP(ctx, vid)
 	if err != nil {
 		return nil, ErrVerifyEmailOTP
 	}
-	if dbOTP == "" || attempts >= constant.NoPasswordEmailOTPMaxAttempts {
+	// an expired code can leave the attempts behind, or the id is of an SMS code: neither has a code to match. a code
+	// of the other email flow never works here
+	if dbOTP == "" || (purpose != constant.EmailPurposeSignup && purpose != constant.EmailPurposeReset) || attempts >= constant.EmailOTPMaxAttempts {
 		return nil, ErrVerifyEmailOTP
 	}
 	// counted before comparing, so every guess is paid for even when requests arrive together
-	err = s.repository.AddNoPasswordEmailOTPAttempt(ctx, vid, attempts)
+	err = s.repository.AddEmailOTPAttempt(ctx, vid, attempts)
 	if err != nil {
 		return nil, ErrVerifyEmailOTP
 	}
 	if subtle.ConstantTimeCompare([]byte(otp), []byte(dbOTP)) != 1 {
 		return nil, ErrVerifyEmailOTP
 	}
-	err = s.repository.DeleteNoPasswordEmailOTP(ctx, vid)
+	// a matched code works once
+	err = s.repository.RemoveEmailOTP(ctx, vid)
 	if err != nil {
 		return nil, ErrInternalServer
 	}
@@ -198,7 +195,7 @@ func (s *service) ConfirmTOTPSetup(ctx context.Context, setupToken uuid.UUID, co
 	if !ok {
 		return nil, "", ErrVerifyTOTP
 	}
-	isReset := purpose == constant.OTPPurposeReset
+	isReset := purpose == constant.EmailPurposeReset
 	if isReset {
 		err = s.repository.ReplaceTOTP(ctx, email, sealed, step)
 	} else {
@@ -222,12 +219,12 @@ func (s *service) ConfirmTOTPSetup(ctx context.Context, setupToken uuid.UUID, co
 				return nil, "", ErrInternalServer
 			}
 		}
-		go func() {
-			err := s.smtpClient.SendAuthenticatorChanged(email)
-			if err != nil {
-				slog.Error("fail to send authenticator changed email", "err", err)
-			}
-		}()
+		// the owner must hear of it: a failed publish fails the request, which can be retried
+		err = s.producer.Commit(s.authTopic, []byte(email), common.Marshal(dto.SendEmailEvent{Email: email}),
+			[]sarama.RecordHeader{{Key: []byte(common.TaskTypeHeader), Value: []byte(common.AuthTaskSendEmailAuthenticatorChanged)}})
+		if err != nil {
+			return nil, "", ErrInternalServer
+		}
 	}
 	err = s.repository.DeleteTOTPSetup(ctx, token)
 	if err != nil {

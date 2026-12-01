@@ -1,9 +1,12 @@
 package test
 
 import (
+	"backend/auth/internal/constant"
 	"backend/auth/internal/repository"
 	"backend/auth/internal/service"
+	"backend/common"
 	"context"
+	"errors"
 	"testing"
 
 	gocql "github.com/apache/cassandra-gocql-driver/v2"
@@ -56,26 +59,32 @@ func TestCreateMemberByEmail_concurrentlyVerifiedEmailIsRejected(t *testing.T) {
 	assert.ErrorIs(t, err, service.ErrSignUpWithEmail)
 }
 
-func TestCreateMemberByEmail_savesHashedPasswordAndMailsOTP(t *testing.T) {
+// the code isn't stored by the request, the consumer of the published mail stores it
+func TestCreateMemberByEmail_savesHashedPasswordAndPublishesOTP(t *testing.T) {
 	s, d := newService(t)
 	d.repo.EXPECT().VerifiedEmailExists(mock.Anything, email).Return(false, nil)
-	var memberId, otpMemberId gocql.UUID
+	var memberId gocql.UUID
 	d.repo.EXPECT().SaveEmailLoginInfo(mock.Anything, email, mock.MatchedBy(func(hashed string) bool {
 		return bcrypt.CompareHashAndPassword([]byte(hashed), []byte("password123")) == nil
 	})).Run(func(id gocql.UUID, _ string, _ string) { memberId = id }).Return(nil)
-	var savedOTP string
-	var verificationId gocql.UUID
-	d.repo.EXPECT().SaveEmailAndOtpByVerificationId(mock.Anything, mock.Anything, email, mock.Anything).
-		Run(func(vid, id gocql.UUID, _ string, otp string) { verificationId, otpMemberId, savedOTP = vid, id, otp }).Return(nil)
-	sent := expectMail(t, d.mailer, email)
+	published := expectEmail(t, d.producer, email, common.AuthTaskSendEmailVerify)
 
 	resp, err := s.CreateMemberByEmail(context.Background(), email, "password123")
 
 	require.NoError(t, err)
-	assert.Equal(t, memberId, otpMemberId)
-	assert.Equal(t, uuid.UUID(verificationId), resp["verificationId"])
-	assert.Regexp(t, `^\d{6}$`, savedOTP)
-	assert.Equal(t, savedOTP, waitMail(t, sent))
+	assert.Equal(t, uuid.UUID(memberId), published.MemberId)
+	assert.Equal(t, published.VerificationId, resp["verificationId"])
+}
+
+func TestCreateMemberByEmail_failedPublishIsAnInternalError(t *testing.T) {
+	s, d := newService(t)
+	d.repo.EXPECT().VerifiedEmailExists(mock.Anything, email).Return(false, nil)
+	d.repo.EXPECT().SaveEmailLoginInfo(mock.Anything, email, mock.Anything).Return(nil)
+	d.producer.EXPECT().Commit(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(errors.New("kafka down"))
+
+	_, err := s.CreateMemberByEmail(context.Background(), email, "password123")
+
+	assert.ErrorIs(t, err, service.ErrInternalServer)
 }
 
 func TestLoginWithEmail(t *testing.T) {
@@ -99,16 +108,16 @@ func TestLoginWithEmail(t *testing.T) {
 	t.Run("unverified email gets a new OTP", func(t *testing.T) {
 		s, d := newService(t)
 		d.repo.EXPECT().FindLoginInfoByEmail(email).Return(false, false, gid(id), hash(t, "password123"), "user", nil)
-		d.repo.EXPECT().SaveEmailAndOtpByVerificationId(mock.Anything, gid(id), email, mock.Anything).Return(nil)
-		sent := expectMail(t, d.mailer, email)
+		published := expectEmail(t, d.producer, email, common.AuthTaskSendEmailVerify)
 
 		resp, rt, err := s.LoginWithEmail(email, "password123")
 
 		require.NoError(t, err)
 		assert.NotEqual(t, uuid.Nil, resp.VerificationId)
+		assert.Equal(t, resp.VerificationId, published.VerificationId)
+		assert.Equal(t, id, published.MemberId)
 		assert.Empty(t, resp.AccessToken)
 		assert.Empty(t, rt)
-		waitMail(t, sent)
 	})
 	t.Run("unverified phone gets a session to link it", func(t *testing.T) {
 		s, d := newService(t)
@@ -155,33 +164,74 @@ func TestLoginWithEmail(t *testing.T) {
 func TestVerifyEmailOTP(t *testing.T) {
 	vid := uuid.New()
 	id := uuid.New()
-	t.Run("wrong code", func(t *testing.T) {
+	const code = "123456"
+	ctx := context.Background()
+	t.Run("unknown or expired code", func(t *testing.T) {
 		s, d := newService(t)
-		d.repo.EXPECT().FindEmailAndOTPByVerificationId(gid(vid)).Return(gid(id), email, "123456", nil)
+		d.repo.EXPECT().FindEmailOTP(mock.Anything, gid(vid)).Return(gocql.UUID{}, "", "", "", 0, gocql.ErrNotFound)
 
-		_, err := s.VerifyEmailOTP("654321", vid)
+		_, err := s.VerifyEmailOTP(ctx, code, vid)
 
 		assert.ErrorIs(t, err, service.ErrVerifyEmailOTP)
 	})
-	t.Run("correct code verifies the email and opens a session", func(t *testing.T) {
+	t.Run("wrong code is counted", func(t *testing.T) {
 		s, d := newService(t)
-		d.repo.EXPECT().FindEmailAndOTPByVerificationId(gid(vid)).Return(gid(id), email, "123456", nil)
+		d.repo.EXPECT().FindEmailOTP(mock.Anything, gid(vid)).Return(gid(id), email, code, constant.EmailPurposeVerify, 2, nil)
+		d.repo.EXPECT().AddEmailOTPAttempt(mock.Anything, gid(vid), 2).Return(nil)
+
+		_, err := s.VerifyEmailOTP(ctx, "654321", vid)
+
+		assert.ErrorIs(t, err, service.ErrVerifyEmailOTP)
+	})
+	t.Run("the right code stops working after too many attempts", func(t *testing.T) {
+		s, d := newService(t)
+		d.repo.EXPECT().FindEmailOTP(mock.Anything, gid(vid)).
+			Return(gid(id), email, code, constant.EmailPurposeVerify, constant.EmailOTPMaxAttempts, nil)
+
+		_, err := s.VerifyEmailOTP(ctx, code, vid)
+
+		assert.ErrorIs(t, err, service.ErrVerifyEmailOTP)
+	})
+	t.Run("the id of an SMS code, which has no code, never matches an empty one", func(t *testing.T) {
+		s, d := newService(t)
+		d.repo.EXPECT().FindEmailOTP(mock.Anything, gid(vid)).Return(gocql.UUID{}, "", "", "", 0, nil)
+
+		_, err := s.VerifyEmailOTP(ctx, "", vid)
+
+		assert.ErrorIs(t, err, service.ErrVerifyEmailOTP)
+	})
+	t.Run("a code of the no password flow doesn't work here", func(t *testing.T) {
+		s, d := newService(t)
+		d.repo.EXPECT().FindEmailOTP(mock.Anything, gid(vid)).
+			Return(gocql.UUID{}, email, code, constant.EmailPurposeSignup, 0, nil)
+
+		_, err := s.VerifyEmailOTP(ctx, code, vid)
+
+		assert.ErrorIs(t, err, service.ErrVerifyEmailOTP)
+	})
+	t.Run("correct code is used up, verifies the email and opens a session", func(t *testing.T) {
+		s, d := newService(t)
+		d.repo.EXPECT().FindEmailOTP(mock.Anything, gid(vid)).Return(gid(id), email, code, constant.EmailPurposeVerify, 0, nil)
+		d.repo.EXPECT().AddEmailOTPAttempt(mock.Anything, gid(vid), 0).Return(nil)
+		d.repo.EXPECT().RemoveEmailOTP(mock.Anything, gid(vid)).Return(nil)
 		d.repo.EXPECT().MarkEmailVerified(gid(id), email).Return(nil)
 		var sessionId gocql.UUID
 		d.repo.EXPECT().SaveEmailBySessionId(mock.Anything, email).
 			Run(func(sid gocql.UUID, _ string) { sessionId = sid }).Return(nil)
 
-		resp, err := s.VerifyEmailOTP("123456", vid)
+		resp, err := s.VerifyEmailOTP(ctx, code, vid)
 
 		require.NoError(t, err)
 		assert.Equal(t, uuid.UUID(sessionId), resp.SessionId)
 	})
 	t.Run("email signed up again after the code was sent", func(t *testing.T) {
 		s, d := newService(t)
-		d.repo.EXPECT().FindEmailAndOTPByVerificationId(gid(vid)).Return(gid(id), email, "123456", nil)
+		d.repo.EXPECT().FindEmailOTP(mock.Anything, gid(vid)).Return(gid(id), email, code, constant.EmailPurposeVerify, 0, nil)
+		d.repo.EXPECT().AddEmailOTPAttempt(mock.Anything, gid(vid), 0).Return(nil)
+		d.repo.EXPECT().RemoveEmailOTP(mock.Anything, gid(vid)).Return(nil)
 		d.repo.EXPECT().MarkEmailVerified(gid(id), email).Return(repository.ErrNotOwner)
 
-		_, err := s.VerifyEmailOTP("123456", vid)
+		_, err := s.VerifyEmailOTP(ctx, code, vid)
 
 		assert.ErrorIs(t, err, service.ErrEmailSignedUpAgain)
 	})
@@ -191,14 +241,14 @@ func TestForgetPassword_bindsOTPToTheMember(t *testing.T) {
 	s, d := newService(t)
 	id := uuid.New()
 	d.repo.EXPECT().FindLoginInfoByEmail(email).Return(true, true, gid(id), "", "user", nil)
-	d.repo.EXPECT().SaveEmailAndOtpByVerificationId(mock.Anything, gid(id), email, mock.Anything).Return(nil)
-	sent := expectMail(t, d.mailer, email)
+	published := expectEmail(t, d.producer, email, common.AuthTaskSendEmailVerify)
 
 	resp, err := s.ForgetPassword(context.Background(), email)
 
 	require.NoError(t, err)
 	assert.NotEqual(t, uuid.Nil, resp["verificationId"])
-	waitMail(t, sent)
+	assert.Equal(t, resp["verificationId"], published.VerificationId)
+	assert.Equal(t, id, published.MemberId)
 }
 
 func TestSetNewPassword_expiredSessionIsRejected(t *testing.T) {

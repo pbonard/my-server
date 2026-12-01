@@ -4,6 +4,8 @@ import (
 	"backend/auth/internal/client"
 	"backend/auth/internal/dto"
 	"backend/auth/internal/repository"
+	"backend/common"
+	"backend/common/producer"
 	"context"
 	"crypto/rsa"
 	"encoding/base64"
@@ -19,7 +21,7 @@ type Service interface {
 	SignInWithApple(ctx context.Context, identityToken string) (*dto.SignInWithThirdPartyResponse, string, error)
 	CreateMemberByEmail(ctx context.Context, email, password string) (map[string]uuid.UUID, error)
 	LoginWithEmail(email, password string) (*dto.LoginWithEmailResponse, string /*refreshToken*/, error)
-	VerifyEmailOTP(otp string, verificationId uuid.UUID) (*dto.VerifyEmailOTPResponse, error)
+	VerifyEmailOTP(ctx context.Context, otp string, verificationId uuid.UUID) (*dto.VerifyEmailOTPResponse, error)
 	ForgetPassword(ctx context.Context, email string) (map[string]uuid.UUID, error)
 	SetNewPassword(ctx context.Context, password string, sessionId uuid.UUID) error
 	SignInWithGoogle(ctx context.Context, token string) (*dto.SignInWithThirdPartyResponse, string, error)
@@ -34,6 +36,7 @@ type Service interface {
 	RemoveJTI(refreshToken string) error
 	DeleteAccount(ctx context.Context, refreshToken string) error
 	BanMember(ctx context.Context, id uuid.UUID) error
+	SendEmail(ctx context.Context, purpose string, e dto.SendEmailEvent) error
 }
 
 type service struct {
@@ -46,7 +49,11 @@ type service struct {
 	smsClient        client.SMSClient
 	googleAuthClient client.GoogleAuthClient
 	appleKeyFunc     jwt.Keyfunc
-	smtpClient       client.SMTPClient
+	// sends the mails of the send-email AuthEvents, from the consumer
+	smtpClient client.SMTPClient
+	// publishes the mails to this auth's own topic, its consumer stores and sends them
+	producer  producer.SyncProducer
+	authTopic string
 	// members must verify a phone number before they get tokens
 	phoneVerificationRequired bool
 	// seals the secrets of authenticators
@@ -54,7 +61,7 @@ type service struct {
 }
 
 func NewService(r repository.Repository, keys Keys, smsClient client.SMSClient, googleAuthClient client.GoogleAuthClient,
-	appleKeyFunc jwt.Keyfunc, smtpClient client.SMTPClient) Service {
+	appleKeyFunc jwt.Keyfunc, smtpClient client.SMTPClient, p producer.SyncProducer) Service {
 	var totpKey []byte
 	if os.Getenv("NO_PASSWORD_EMAIL_LOGIN") == "true" {
 		var err error
@@ -77,6 +84,8 @@ func NewService(r repository.Repository, keys Keys, smsClient client.SMSClient, 
 		googleAuthClient: googleAuthClient,
 		appleKeyFunc:     appleKeyFunc,
 		smtpClient:       smtpClient,
+		producer:         p,
+		authTopic:        common.PrefixAuthTopic(os.Getenv("PROFILE")),
 		// only an explicit false turns it off, so a missing or mistyped value can't skip the verification
 		phoneVerificationRequired: os.Getenv("PHONE_VERIFICATION_REQUIRED") != "false",
 		totpKey:                   totpKey,

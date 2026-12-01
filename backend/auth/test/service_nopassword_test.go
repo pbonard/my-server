@@ -2,9 +2,11 @@ package test
 
 import (
 	"backend/auth/internal/constant"
+	"backend/auth/internal/dto"
 	"backend/auth/internal/repository"
 	"backend/auth/internal/service"
 	"backend/auth/internal/totp"
+	"backend/common"
 	"context"
 	"crypto/hmac"
 	"crypto/sha1"
@@ -106,30 +108,33 @@ func TestStartNoPasswordEmailLogin(t *testing.T) {
 
 		assert.ErrorIs(t, err, service.ErrInternalServer)
 	})
-	t.Run("saves and mails a 6 digit code for the normalized email", func(t *testing.T) {
+	t.Run("publishes a 6 digit code for the normalized email", func(t *testing.T) {
 		s, d := newNoPasswordService(t)
-		sent := make(chan string, 1)
-		var saved string
 		d.repo.EXPECT().FindTOTP(mock.Anything, email).Return("", int64(0), gocql.ErrNotFound)
 		d.repo.EXPECT().FindLoginInfoByEmail(email).Return(false, false, gocql.UUID{}, "", "", gocql.ErrNotFound)
 		d.repo.EXPECT().ClaimNoPasswordEmailOTPCooldown(mock.Anything, email).Return(nil)
-		d.repo.EXPECT().SaveNoPasswordEmailOTP(mock.Anything, mock.Anything, email, mock.Anything, constant.OTPPurposeSignup).
-			RunAndReturn(func(_ context.Context, _ gocql.UUID, _, otp, _ string) error {
-				saved = otp
-				return nil
-			})
-		d.mailer.EXPECT().SendOTP(email, mock.Anything).RunAndReturn(func(_, otp string) error {
-			sent <- otp
-			return nil
-		})
+		published := expectEmail(t, d.producer, email, common.AuthTaskSendEmailSignup)
 
 		res, err := s.StartNoPasswordEmailLogin(context.Background(), "  ALICE@example.com ")
 
 		require.NoError(t, err)
 		assert.True(t, res.IsSignup)
 		assert.NotEqual(t, uuid.Nil, res.VerificationId)
-		assert.Regexp(t, `^\d{6}$`, saved)
-		assert.Equal(t, saved, <-sent)
+		assert.Equal(t, dto.SendEmailEvent{
+			Email:          email,
+			VerificationId: res.VerificationId,
+		}, *published)
+	})
+	t.Run("a failed publish is an internal error", func(t *testing.T) {
+		s, d := newNoPasswordService(t)
+		d.repo.EXPECT().FindTOTP(mock.Anything, email).Return("", int64(0), gocql.ErrNotFound)
+		d.repo.EXPECT().FindLoginInfoByEmail(email).Return(false, false, gocql.UUID{}, "", "", gocql.ErrNotFound)
+		d.repo.EXPECT().ClaimNoPasswordEmailOTPCooldown(mock.Anything, email).Return(nil)
+		d.producer.EXPECT().Commit(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(errors.New("kafka down"))
+
+		_, err := s.StartNoPasswordEmailLogin(context.Background(), email)
+
+		assert.ErrorIs(t, err, service.ErrInternalServer)
 	})
 }
 
@@ -139,7 +144,7 @@ func TestVerifyNoPasswordEmailOTP(t *testing.T) {
 
 	t.Run("unknown or expired code", func(t *testing.T) {
 		s, d := newNoPasswordService(t)
-		d.repo.EXPECT().FindNoPasswordEmailOTP(mock.Anything, gid(vid)).Return("", "", "", 0, gocql.ErrNotFound)
+		d.repo.EXPECT().FindEmailOTP(mock.Anything, gid(vid)).Return(gocql.UUID{}, "", "", "", 0, gocql.ErrNotFound)
 
 		_, err := s.VerifyNoPasswordEmailOTP(context.Background(), vid, code)
 
@@ -147,16 +152,24 @@ func TestVerifyNoPasswordEmailOTP(t *testing.T) {
 	})
 	t.Run("wrong code is counted", func(t *testing.T) {
 		s, d := newNoPasswordService(t)
-		d.repo.EXPECT().FindNoPasswordEmailOTP(mock.Anything, gid(vid)).Return(email, code, constant.OTPPurposeSignup, 2, nil)
-		d.repo.EXPECT().AddNoPasswordEmailOTPAttempt(mock.Anything, gid(vid), 2).Return(nil)
+		d.repo.EXPECT().FindEmailOTP(mock.Anything, gid(vid)).Return(gocql.UUID{}, email, code, constant.EmailPurposeSignup, 2, nil)
+		d.repo.EXPECT().AddEmailOTPAttempt(mock.Anything, gid(vid), 2).Return(nil)
 
 		_, err := s.VerifyNoPasswordEmailOTP(context.Background(), vid, "000000")
 
 		assert.ErrorIs(t, err, service.ErrVerifyEmailOTP)
 	})
+	t.Run("a code of the password flow doesn't work here", func(t *testing.T) {
+		s, d := newNoPasswordService(t)
+		d.repo.EXPECT().FindEmailOTP(mock.Anything, gid(vid)).Return(gid(memberId), email, code, constant.EmailPurposeVerify, 0, nil)
+
+		_, err := s.VerifyNoPasswordEmailOTP(context.Background(), vid, code)
+
+		assert.ErrorIs(t, err, service.ErrVerifyEmailOTP)
+	})
 	t.Run("the right code stops working after too many attempts", func(t *testing.T) {
 		s, d := newNoPasswordService(t)
-		d.repo.EXPECT().FindNoPasswordEmailOTP(mock.Anything, gid(vid)).Return(email, code, constant.OTPPurposeSignup, constant.NoPasswordEmailOTPMaxAttempts, nil)
+		d.repo.EXPECT().FindEmailOTP(mock.Anything, gid(vid)).Return(gocql.UUID{}, email, code, constant.EmailPurposeSignup, constant.EmailOTPMaxAttempts, nil)
 
 		_, err := s.VerifyNoPasswordEmailOTP(context.Background(), vid, code)
 
@@ -164,7 +177,7 @@ func TestVerifyNoPasswordEmailOTP(t *testing.T) {
 	})
 	t.Run("an expired row with only attempts left never matches an empty code", func(t *testing.T) {
 		s, d := newNoPasswordService(t)
-		d.repo.EXPECT().FindNoPasswordEmailOTP(mock.Anything, gid(vid)).Return("", "", "", 1, nil)
+		d.repo.EXPECT().FindEmailOTP(mock.Anything, gid(vid)).Return(gocql.UUID{}, "", "", "", 1, nil)
 
 		_, err := s.VerifyNoPasswordEmailOTP(context.Background(), vid, "")
 
@@ -173,10 +186,10 @@ func TestVerifyNoPasswordEmailOTP(t *testing.T) {
 	t.Run("the right code hands out a setup, and no sign in", func(t *testing.T) {
 		s, d := newNoPasswordService(t)
 		var stored string
-		d.repo.EXPECT().FindNoPasswordEmailOTP(mock.Anything, gid(vid)).Return(email, code, constant.OTPPurposeSignup, 0, nil)
-		d.repo.EXPECT().AddNoPasswordEmailOTPAttempt(mock.Anything, gid(vid), 0).Return(nil)
-		d.repo.EXPECT().DeleteNoPasswordEmailOTP(mock.Anything, gid(vid)).Return(nil)
-		d.repo.EXPECT().SaveTOTPSetup(mock.Anything, mock.Anything, email, mock.Anything, constant.OTPPurposeSignup).
+		d.repo.EXPECT().FindEmailOTP(mock.Anything, gid(vid)).Return(gocql.UUID{}, email, code, constant.EmailPurposeSignup, 0, nil)
+		d.repo.EXPECT().AddEmailOTPAttempt(mock.Anything, gid(vid), 0).Return(nil)
+		d.repo.EXPECT().RemoveEmailOTP(mock.Anything, gid(vid)).Return(nil)
+		d.repo.EXPECT().SaveTOTPSetup(mock.Anything, mock.Anything, email, mock.Anything, constant.EmailPurposeSignup).
 			RunAndReturn(func(_ context.Context, _ gocql.UUID, _, sealed, _ string) error {
 				stored = sealed
 				return nil
@@ -211,7 +224,7 @@ func TestConfirmTOTPSetup(t *testing.T) {
 	})
 	t.Run("a wrong code doesn't turn it on or sign in", func(t *testing.T) {
 		s, d := newNoPasswordService(t)
-		d.repo.EXPECT().FindTOTPSetup(mock.Anything, gid(token)).Return(email, sealed, constant.OTPPurposeSignup, nil)
+		d.repo.EXPECT().FindTOTPSetup(mock.Anything, gid(token)).Return(email, sealed, constant.EmailPurposeSignup, nil)
 		d.repo.EXPECT().FindTOTPAttempts(mock.Anything, email).Return(0, nil)
 		d.repo.EXPECT().AddTOTPAttempt(mock.Anything, email, 0).Return(nil)
 
@@ -223,7 +236,7 @@ func TestConfirmTOTPSetup(t *testing.T) {
 	t.Run("a setup can't replace a working authenticator", func(t *testing.T) {
 		s, d := newNoPasswordService(t)
 		code, step := currentCode(t, secret)
-		d.repo.EXPECT().FindTOTPSetup(mock.Anything, gid(token)).Return(email, sealed, constant.OTPPurposeSignup, nil)
+		d.repo.EXPECT().FindTOTPSetup(mock.Anything, gid(token)).Return(email, sealed, constant.EmailPurposeSignup, nil)
 		d.repo.EXPECT().FindTOTPAttempts(mock.Anything, email).Return(0, nil)
 		d.repo.EXPECT().AddTOTPAttempt(mock.Anything, email, 0).Return(nil)
 		d.repo.EXPECT().EnableTOTP(mock.Anything, email, sealed, step).Return(repository.ErrAlreadyExists)
@@ -236,7 +249,7 @@ func TestConfirmTOTPSetup(t *testing.T) {
 	t.Run("the right code turns it on and signs up", func(t *testing.T) {
 		s, d := newNoPasswordService(t)
 		code, step := currentCode(t, secret)
-		d.repo.EXPECT().FindTOTPSetup(mock.Anything, gid(token)).Return(email, sealed, constant.OTPPurposeSignup, nil)
+		d.repo.EXPECT().FindTOTPSetup(mock.Anything, gid(token)).Return(email, sealed, constant.EmailPurposeSignup, nil)
 		d.repo.EXPECT().FindTOTPAttempts(mock.Anything, email).Return(0, nil)
 		d.repo.EXPECT().AddTOTPAttempt(mock.Anything, email, 0).Return(nil)
 		d.repo.EXPECT().EnableTOTP(mock.Anything, email, sealed, step).Return(nil)
@@ -378,18 +391,17 @@ func TestStartAuthenticatorReset(t *testing.T) {
 
 		assert.ErrorIs(t, err, service.ErrEmailOTPTooSoon)
 	})
-	t.Run("mails a code for a reset and leaves the authenticator alone", func(t *testing.T) {
+	t.Run("publishes a code for a reset and leaves the authenticator alone", func(t *testing.T) {
 		s, d := newNoPasswordService(t)
 		d.repo.EXPECT().FindTOTP(mock.Anything, email).Return("sealed", int64(1), nil)
 		d.repo.EXPECT().ClaimNoPasswordEmailOTPCooldown(mock.Anything, email).Return(nil)
-		d.repo.EXPECT().SaveNoPasswordEmailOTP(mock.Anything, mock.Anything, email, mock.Anything, constant.OTPPurposeReset).Return(nil)
-		sent := expectMail(t, d.mailer, email)
+		published := expectEmail(t, d.producer, email, common.AuthTaskSendEmailReset)
 
 		res, err := s.StartAuthenticatorReset(context.Background(), "  ALICE@example.com ")
 
 		require.NoError(t, err)
 		assert.NotEqual(t, uuid.Nil, res.VerificationId)
-		assert.Regexp(t, `^\d{6}$`, waitMail(t, sent))
+		assert.Equal(t, res.VerificationId, published.VerificationId)
 	})
 }
 
@@ -399,10 +411,10 @@ func TestVerifyNoPasswordEmailOTP_reset(t *testing.T) {
 
 	t.Run("the setup is for what the code was mailed for, and no sign in", func(t *testing.T) {
 		s, d := newNoPasswordService(t)
-		d.repo.EXPECT().FindNoPasswordEmailOTP(mock.Anything, gid(vid)).Return(email, code, constant.OTPPurposeReset, 0, nil)
-		d.repo.EXPECT().AddNoPasswordEmailOTPAttempt(mock.Anything, gid(vid), 0).Return(nil)
-		d.repo.EXPECT().DeleteNoPasswordEmailOTP(mock.Anything, gid(vid)).Return(nil)
-		d.repo.EXPECT().SaveTOTPSetup(mock.Anything, mock.Anything, email, mock.Anything, constant.OTPPurposeReset).Return(nil)
+		d.repo.EXPECT().FindEmailOTP(mock.Anything, gid(vid)).Return(gocql.UUID{}, email, code, constant.EmailPurposeReset, 0, nil)
+		d.repo.EXPECT().AddEmailOTPAttempt(mock.Anything, gid(vid), 0).Return(nil)
+		d.repo.EXPECT().RemoveEmailOTP(mock.Anything, gid(vid)).Return(nil)
+		d.repo.EXPECT().SaveTOTPSetup(mock.Anything, mock.Anything, email, mock.Anything, constant.EmailPurposeReset).Return(nil)
 
 		res, err := s.VerifyNoPasswordEmailOTP(context.Background(), vid, code)
 
@@ -419,7 +431,7 @@ func TestConfirmTOTPSetup_reset(t *testing.T) {
 	t.Run("a member without an authenticator has nothing to replace", func(t *testing.T) {
 		s, d := newNoPasswordService(t)
 		code, step := currentCode(t, secret)
-		d.repo.EXPECT().FindTOTPSetup(mock.Anything, gid(token)).Return(email, sealed, constant.OTPPurposeReset, nil)
+		d.repo.EXPECT().FindTOTPSetup(mock.Anything, gid(token)).Return(email, sealed, constant.EmailPurposeReset, nil)
 		d.repo.EXPECT().FindTOTPAttempts(mock.Anything, email).Return(0, nil)
 		d.repo.EXPECT().AddTOTPAttempt(mock.Anything, email, 0).Return(nil)
 		d.repo.EXPECT().ReplaceTOTP(mock.Anything, email, sealed, step).Return(repository.ErrAlreadyExists)
@@ -431,7 +443,7 @@ func TestConfirmTOTPSetup_reset(t *testing.T) {
 	})
 	t.Run("a wrong code keeps the old authenticator", func(t *testing.T) {
 		s, d := newNoPasswordService(t)
-		d.repo.EXPECT().FindTOTPSetup(mock.Anything, gid(token)).Return(email, sealed, constant.OTPPurposeReset, nil)
+		d.repo.EXPECT().FindTOTPSetup(mock.Anything, gid(token)).Return(email, sealed, constant.EmailPurposeReset, nil)
 		d.repo.EXPECT().FindTOTPAttempts(mock.Anything, email).Return(0, nil)
 		d.repo.EXPECT().AddTOTPAttempt(mock.Anything, email, 0).Return(nil)
 
@@ -443,7 +455,7 @@ func TestConfirmTOTPSetup_reset(t *testing.T) {
 	t.Run("sessions that can't be ended stop the sign in", func(t *testing.T) {
 		s, d := newNoPasswordService(t)
 		code, step := currentCode(t, secret)
-		d.repo.EXPECT().FindTOTPSetup(mock.Anything, gid(token)).Return(email, sealed, constant.OTPPurposeReset, nil)
+		d.repo.EXPECT().FindTOTPSetup(mock.Anything, gid(token)).Return(email, sealed, constant.EmailPurposeReset, nil)
 		d.repo.EXPECT().FindTOTPAttempts(mock.Anything, email).Return(0, nil)
 		d.repo.EXPECT().AddTOTPAttempt(mock.Anything, email, 0).Return(nil)
 		d.repo.EXPECT().ReplaceTOTP(mock.Anything, email, sealed, step).Return(nil)
@@ -458,13 +470,12 @@ func TestConfirmTOTPSetup_reset(t *testing.T) {
 	t.Run("the right code replaces it, ends other sessions, tells the owner and signs in", func(t *testing.T) {
 		s, d := newNoPasswordService(t)
 		code, step := currentCode(t, secret)
-		told := make(chan string, 1)
-		d.repo.EXPECT().FindTOTPSetup(mock.Anything, gid(token)).Return(email, sealed, constant.OTPPurposeReset, nil)
+		d.repo.EXPECT().FindTOTPSetup(mock.Anything, gid(token)).Return(email, sealed, constant.EmailPurposeReset, nil)
 		d.repo.EXPECT().FindTOTPAttempts(mock.Anything, email).Return(0, nil)
 		d.repo.EXPECT().AddTOTPAttempt(mock.Anything, email, 0).Return(nil)
 		d.repo.EXPECT().ReplaceTOTP(mock.Anything, email, sealed, step).Return(nil)
 		cleared := d.repo.EXPECT().ClearRefreshTokenJTIsById(mock.Anything, gid(id)).Return(nil).Call
-		d.mailer.EXPECT().SendAuthenticatorChanged(email).Run(func(to string) { told <- to }).Return(nil)
+		told := expectEmail(t, d.producer, email, common.AuthTaskSendEmailAuthenticatorChanged)
 		d.repo.EXPECT().DeleteTOTPSetup(mock.Anything, gid(token)).Return(nil)
 		d.repo.EXPECT().DeleteTOTPAttempts(mock.Anything, email).Return(nil)
 		d.repo.EXPECT().FindLoginInfoByEmail(email).Return(true, false, gid(id), "", "user", nil)
@@ -478,6 +489,6 @@ func TestConfirmTOTPSetup_reset(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, id.String(), claims(t, resp.AccessToken, keyAT)["sub"])
 		assert.NotEmpty(t, rt)
-		assert.Equal(t, email, waitMail(t, told))
+		assert.Equal(t, dto.SendEmailEvent{Email: email}, *told)
 	})
 }

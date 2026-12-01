@@ -1,10 +1,13 @@
 package consumer
 
 import (
+	"backend/auth/internal/constant"
+	"backend/auth/internal/dto"
 	"backend/auth/internal/service"
 	"backend/common"
 	"backend/common/producer"
 	"context"
+	"encoding/json"
 	"fmt"
 	"log"
 	"log/slog"
@@ -18,7 +21,8 @@ import (
 )
 
 // Consumer takes the AuthEvents of this app's auth, from the topic of its keyspace (production.auth,
-// holidayfriend.auth), so the auth of one app never sees the members of another
+// holidayfriend.auth), so the auth of one app never sees the members of another: bans from chat's reports, and the
+// mails this auth publishes for itself
 type Consumer struct {
 	consumerGroup sarama.ConsumerGroup
 	service       service.Service
@@ -40,7 +44,7 @@ func NewConsumer(s service.Service, p producer.SyncProducer) *Consumer {
 		service:       s,
 		producer:      p,
 		groupId:       groupId,
-		topic:         common.AuthTopic(keyspace),
+		topic:         common.PrefixAuthTopic(keyspace),
 	}
 }
 
@@ -106,6 +110,14 @@ func (c *Consumer) ConsumeClaim(session sarama.ConsumerGroupSession, claim saram
 	}
 }
 
+// emailPurposes is what each send-email taskType mails, and what the code it carries is stored for
+var emailPurposes = map[string]string{
+	common.AuthTaskSendEmailVerify:               constant.EmailPurposeVerify,
+	common.AuthTaskSendEmailSignup:               constant.EmailPurposeSignup,
+	common.AuthTaskSendEmailReset:                constant.EmailPurposeReset,
+	common.AuthTaskSendEmailAuthenticatorChanged: constant.EmailPurposeAuthenticatorChanged,
+}
+
 func (c *Consumer) distinguishMessage(ctx context.Context, message *sarama.ConsumerMessage) error {
 	for _, h := range message.Headers {
 		// a copy re-sent for another group's retry, this group handles the original record itself
@@ -120,16 +132,25 @@ func (c *Consumer) distinguishMessage(ctx context.Context, message *sarama.Consu
 			break
 		}
 	}
-	id, err := uuid.FromBytes(message.Key)
-	if err != nil {
-		slog.Error("fail to parse the member from the key",
-			"err", err,
-			"key", message.Key)
-		return nil
-	}
+	var err error
 	switch taskType {
 	case common.AuthTaskBan:
+		id, parseErr := uuid.FromBytes(message.Key)
+		if parseErr != nil {
+			slog.Error("fail to parse the member from the key",
+				"err", parseErr,
+				"key", message.Key)
+			return nil
+		}
 		err = c.service.BanMember(ctx, id)
+	case common.AuthTaskSendEmailVerify, common.AuthTaskSendEmailSignup, common.AuthTaskSendEmailReset,
+		common.AuthTaskSendEmailAuthenticatorChanged:
+		var e dto.SendEmailEvent
+		if parseErr := json.Unmarshal(message.Value, &e); parseErr != nil {
+			slog.Error("fail to parse the email to send", "err", parseErr)
+			return nil
+		}
+		err = c.service.SendEmail(ctx, emailPurposes[taskType], e)
 	default:
 		// none, or from a newer publisher than this auth: skipped rather than retried forever
 		slog.Warn("unknown auth task type", "taskType", taskType)

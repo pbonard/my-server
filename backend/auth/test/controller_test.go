@@ -107,7 +107,7 @@ func TestController_emailFlows(t *testing.T) {
 	vid, sid := uuid.New(), uuid.New()
 	svc := NewMockService(t)
 	svc.EXPECT().CreateMemberByEmail(mock.Anything, email, "password123").Return(map[string]uuid.UUID{"verificationId": vid}, nil)
-	svc.EXPECT().VerifyEmailOTP("123456", vid).Return(&dto.VerifyEmailOTPResponse{SessionId: sid}, nil)
+	svc.EXPECT().VerifyEmailOTP(mock.Anything, "123456", vid).Return(&dto.VerifyEmailOTPResponse{SessionId: sid}, nil)
 	svc.EXPECT().ForgetPassword(mock.Anything, email).Return(map[string]uuid.UUID{"verificationId": vid}, nil)
 	svc.EXPECT().SetNewPassword(mock.Anything, "new-password", sid).Return(nil)
 
