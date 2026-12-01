@@ -9,22 +9,6 @@ import (
 	gocql "github.com/apache/cassandra-gocql-driver/v2"
 )
 
-// ClaimNoPasswordEmailOTPCooldown returns ErrAlreadyExists when a code was already requested for the email within the cooldown
-func (r *repository) ClaimNoPasswordEmailOTPCooldown(ctx context.Context, email string) error {
-	applied, err := r.session.Query(
-		`INSERT INTO email_otp_cooldown (email) VALUES (?) IF NOT EXISTS USING TTL ?`,
-		email, constant.NoPasswordEmailOTPCooldownTTL,
-	).MapScanCASContext(ctx, map[string]any{})
-	if err != nil {
-		slog.Error("fail to claim email otp cooldown", "err", err)
-		return err
-	}
-	if !applied {
-		return ErrAlreadyExists
-	}
-	return nil
-}
-
 // FindTOTP returns the authenticator of a member, gocql.ErrNotFound when it has none
 func (r *repository) FindTOTP(ctx context.Context, email string) (sealedSecret string, lastStep int64, err error) {
 	err = r.session.Query(

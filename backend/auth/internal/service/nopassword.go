@@ -47,11 +47,11 @@ func (s *service) StartNoPasswordEmailLogin(ctx context.Context, email string) (
 	if err = s.checkEmailNotBanned(ctx, email); err != nil {
 		return nil, err
 	}
-	vid, err := s.sendNoPasswordEmailOTP(ctx, email, constant.EmailPurposeSignup)
+	vid, err := s.requestEmailOTP(ctx, gocql.UUID{}, email, constant.EmailPurposeSignup)
 	if err != nil {
 		return nil, err
 	}
-	return &dto.StartNoPasswordEmailLoginResponse{IsSignup: true, VerificationId: uuid.UUID(vid)}, nil
+	return &dto.StartNoPasswordEmailLoginResponse{IsSignup: true, VerificationId: vid}, nil
 }
 
 // StartAuthenticatorReset mails a code to a member who lost their authenticator, the old one keeps working until a
@@ -65,38 +65,11 @@ func (s *service) StartAuthenticatorReset(ctx context.Context, email string) (*d
 	if err != nil {
 		return nil, ErrInternalServer
 	}
-	vid, err := s.sendNoPasswordEmailOTP(ctx, email, constant.EmailPurposeReset)
+	vid, err := s.requestEmailOTP(ctx, gocql.UUID{}, email, constant.EmailPurposeReset)
 	if err != nil {
 		return nil, err
 	}
-	return &dto.StartAuthenticatorResetResponse{VerificationId: uuid.UUID(vid)}, nil
-}
-
-// sendNoPasswordEmailOTP asks the consumer for a code for purpose, constant.EmailPurposeSignup or Reset
-func (s *service) sendNoPasswordEmailOTP(ctx context.Context, email, purpose string) (gocql.UUID, error) {
-	err := s.repository.ClaimNoPasswordEmailOTPCooldown(ctx, email)
-	if errors.Is(err, repository.ErrAlreadyExists) {
-		return gocql.UUID{}, ErrEmailOTPTooSoon
-	}
-	if err != nil {
-		return gocql.UUID{}, ErrInternalServer
-	}
-	vid, err := gocql.RandomUUID()
-	if err != nil {
-		slog.Error("fail to make random uuid for verification id", "err", err)
-		return gocql.UUID{}, ErrInternalServer
-	}
-	// the consumer makes the code and stores it under vid before mailing it. keyed by the email, so the mails to one
-	// address go out in the order they were asked for
-	err = s.producer.Commit(s.authTopic, []byte(email), common.Marshal(dto.SendEmailEvent{
-		Purpose:        purpose,
-		Email:          email,
-		VerificationId: uuid.UUID(vid),
-	}), []sarama.RecordHeader{{Key: []byte(common.TaskTypeHeader), Value: []byte(common.AuthTaskSendEmail)}})
-	if err != nil {
-		return gocql.UUID{}, ErrInternalServer
-	}
-	return vid, nil
+	return &dto.StartAuthenticatorResetResponse{VerificationId: vid}, nil
 }
 
 // VerifyNoPasswordEmailOTP proves the email and hands out the setup of an authenticator, it never signs in: only

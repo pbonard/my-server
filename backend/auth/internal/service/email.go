@@ -70,15 +70,15 @@ func (s *service) CreateMemberByEmail(ctx context.Context, email, password strin
 		return nil, ErrInternalServer
 	}
 
-	vid, err := s.sendEmailOTP(id, email)
+	vid, err := s.requestEmailOTP(ctx, id, email, constant.EmailPurposeVerify)
 	if err != nil {
-		return nil, ErrInternalServer
+		return nil, err
 	}
 
 	return map[string]uuid.UUID{"verificationId": vid}, nil
 }
 
-func (s *service) LoginWithEmail(email, password string) (*dto.LoginWithEmailResponse, string /*refreshToken*/, error) {
+func (s *service) LoginWithEmail(ctx context.Context, email, password string) (*dto.LoginWithEmailResponse, string /*refreshToken*/, error) {
 	var resp dto.LoginWithEmailResponse
 
 	emailVerified, phoneNumberVerified, id, dbPassword, role, err :=
@@ -96,9 +96,9 @@ func (s *service) LoginWithEmail(email, password string) (*dto.LoginWithEmailRes
 	}
 
 	if !emailVerified {
-		resp.VerificationId, err = s.sendEmailOTP(id, email)
+		resp.VerificationId, err = s.requestEmailOTP(ctx, id, email, constant.EmailPurposeVerify)
 		if err != nil {
-			return nil, "", ErrInternalServer
+			return nil, "", err
 		}
 		return &resp, "", nil
 	}
@@ -136,26 +136,35 @@ func (s *service) LoginWithEmail(email, password string) (*dto.LoginWithEmailRes
 	return &resp, rt, nil
 }
 
-func (s *service) sendEmailOTP(id gocql.UUID, email string) (uuid.UUID, error) {
-	vid, err := gocql.RandomUUID()
+// requestEmailOTP asks the consumer for a code of purpose (constant.EmailPurposeVerify, Signup or Reset) for email, once
+// per cooldown, and returns the verification id the consumer stores it under. memberId is the member a code of the
+// password flow verifies, zero for the no password flow
+func (s *service) requestEmailOTP(ctx context.Context, memberId gocql.UUID, email, purpose string) (uuid.UUID, error) {
+	// before anything is published, so a second request inside the cooldown mails nothing
+	err := s.repository.ClaimEmailOTPCooldown(ctx, email)
+	if errors.Is(err, repository.ErrAlreadyExists) {
+		return uuid.UUID{}, ErrEmailOTPTooSoon
+	}
 	if err != nil {
-		slog.Error("fail to make random uuid for verification id",
-			"err", err,
-		)
+		return uuid.UUID{}, ErrInternalServer
+	}
+	vid, err := uuid.NewRandom()
+	if err != nil {
+		slog.Error("fail to make random uuid for verification id", "err", err)
 		return uuid.UUID{}, ErrInternalServer
 	}
 	// the consumer makes the code and stores it under vid before mailing it. keyed by the email, so the mails to one
 	// address go out in the order they were asked for
 	err = s.producer.Commit(s.authTopic, []byte(email), common.Marshal(dto.SendEmailEvent{
-		Purpose:        constant.EmailPurposeVerify,
+		Purpose:        purpose,
 		Email:          email,
-		MemberId:       uuid.UUID(id),
-		VerificationId: uuid.UUID(vid),
+		MemberId:       uuid.UUID(memberId),
+		VerificationId: vid,
 	}), []sarama.RecordHeader{{Key: []byte(common.TaskTypeHeader), Value: []byte(common.AuthTaskSendEmail)}})
 	if err != nil {
 		return uuid.UUID{}, ErrInternalServer
 	}
-	return uuid.UUID(vid), nil
+	return vid, nil
 }
 
 func (s *service) VerifyEmailOTP(ctx context.Context, otp string, verificationId uuid.UUID) (*dto.VerifyEmailOTPResponse, error) {
@@ -217,9 +226,9 @@ func (s *service) ForgetPassword(ctx context.Context, email string) (map[string]
 	if !emailVerified {
 		return nil, nil
 	}
-	vid, err := s.sendEmailOTP(id, email)
+	vid, err := s.requestEmailOTP(ctx, id, email, constant.EmailPurposeVerify)
 	if err != nil {
-		return nil, ErrInternalServer
+		return nil, err
 	}
 	return map[string]uuid.UUID{"verificationId": vid}, nil
 }

@@ -76,6 +76,22 @@ func (r *repository) FindLoginInfoByEmail(email string) (emailVerified, phoneNum
 	return emailVerified, phoneNumberVerified, id, password, role, nil
 }
 
+// ClaimEmailOTPCooldown returns ErrAlreadyExists when a code was already requested for the email within the cooldown
+func (r *repository) ClaimEmailOTPCooldown(ctx context.Context, email string) error {
+	applied, err := r.session.Query(
+		`INSERT INTO email_otp_cooldown (email) VALUES (?) IF NOT EXISTS USING TTL ?`,
+		email, constant.EmailOTPCooldownTTL,
+	).MapScanCASContext(ctx, map[string]any{})
+	if err != nil {
+		slog.Error("fail to claim email otp cooldown", "err", err)
+		return err
+	}
+	if !applied {
+		return ErrAlreadyExists
+	}
+	return nil
+}
+
 // SaveEmailOTP stores the code mailed for an email in member_by_verification_id, beside the codes of SMS, with what
 // it's for. id is the member a code of the password flow verifies, zero for the no password flow.
 // it never overwrites: stored is the code the row holds, otp when it's saved now, the one an earlier delivery of the

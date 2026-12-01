@@ -447,8 +447,8 @@ func (_c *MockService_GenerateAccessToken_Call) RunAndReturn(run func(refreshTok
 }
 
 // LoginWithEmail provides a mock function for the type MockService
-func (_mock *MockService) LoginWithEmail(email string, password string) (*dto.LoginWithEmailResponse, string, error) {
-	ret := _mock.Called(email, password)
+func (_mock *MockService) LoginWithEmail(ctx context.Context, email string, password string) (*dto.LoginWithEmailResponse, string, error) {
+	ret := _mock.Called(ctx, email, password)
 
 	if len(ret) == 0 {
 		panic("no return value specified for LoginWithEmail")
@@ -457,23 +457,23 @@ func (_mock *MockService) LoginWithEmail(email string, password string) (*dto.Lo
 	var r0 *dto.LoginWithEmailResponse
 	var r1 string
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(string, string) (*dto.LoginWithEmailResponse, string, error)); ok {
-		return returnFunc(email, password)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) (*dto.LoginWithEmailResponse, string, error)); ok {
+		return returnFunc(ctx, email, password)
 	}
-	if returnFunc, ok := ret.Get(0).(func(string, string) *dto.LoginWithEmailResponse); ok {
-		r0 = returnFunc(email, password)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, string, string) *dto.LoginWithEmailResponse); ok {
+		r0 = returnFunc(ctx, email, password)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*dto.LoginWithEmailResponse)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(string, string) string); ok {
-		r1 = returnFunc(email, password)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, string, string) string); ok {
+		r1 = returnFunc(ctx, email, password)
 	} else {
 		r1 = ret.Get(1).(string)
 	}
-	if returnFunc, ok := ret.Get(2).(func(string, string) error); ok {
-		r2 = returnFunc(email, password)
+	if returnFunc, ok := ret.Get(2).(func(context.Context, string, string) error); ok {
+		r2 = returnFunc(ctx, email, password)
 	} else {
 		r2 = ret.Error(2)
 	}
@@ -486,25 +486,31 @@ type MockService_LoginWithEmail_Call struct {
 }
 
 // LoginWithEmail is a helper method to define mock.On call
+//   - ctx context.Context
 //   - email string
 //   - password string
-func (_e *MockService_Expecter) LoginWithEmail(email any, password any) *MockService_LoginWithEmail_Call {
-	return &MockService_LoginWithEmail_Call{Call: _e.mock.On("LoginWithEmail", email, password)}
+func (_e *MockService_Expecter) LoginWithEmail(ctx any, email any, password any) *MockService_LoginWithEmail_Call {
+	return &MockService_LoginWithEmail_Call{Call: _e.mock.On("LoginWithEmail", ctx, email, password)}
 }
 
-func (_c *MockService_LoginWithEmail_Call) Run(run func(email string, password string)) *MockService_LoginWithEmail_Call {
+func (_c *MockService_LoginWithEmail_Call) Run(run func(ctx context.Context, email string, password string)) *MockService_LoginWithEmail_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		var arg0 string
+		var arg0 context.Context
 		if args[0] != nil {
-			arg0 = args[0].(string)
+			arg0 = args[0].(context.Context)
 		}
 		var arg1 string
 		if args[1] != nil {
 			arg1 = args[1].(string)
 		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -515,7 +521,7 @@ func (_c *MockService_LoginWithEmail_Call) Return(loginWithEmailResponse *dto.Lo
 	return _c
 }
 
-func (_c *MockService_LoginWithEmail_Call) RunAndReturn(run func(email string, password string) (*dto.LoginWithEmailResponse, string, error)) *MockService_LoginWithEmail_Call {
+func (_c *MockService_LoginWithEmail_Call) RunAndReturn(run func(ctx context.Context, email string, password string) (*dto.LoginWithEmailResponse, string, error)) *MockService_LoginWithEmail_Call {
 	_c.Call.Return(run)
 	return _c
 }

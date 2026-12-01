@@ -75,7 +75,7 @@ func TestStartNoPasswordEmailLogin(t *testing.T) {
 		s, d := newNoPasswordService(t)
 		d.repo.EXPECT().FindTOTP(mock.Anything, email).Return("", int64(0), gocql.ErrNotFound)
 		d.repo.EXPECT().FindLoginInfoByEmail(email).Return(false, false, gocql.UUID{}, "", "", gocql.ErrNotFound)
-		d.repo.EXPECT().ClaimNoPasswordEmailOTPCooldown(mock.Anything, email).Return(repository.ErrAlreadyExists)
+		d.repo.EXPECT().ClaimEmailOTPCooldown(mock.Anything, email).Return(repository.ErrAlreadyExists)
 
 		_, err := s.StartNoPasswordEmailLogin(context.Background(), email)
 
@@ -111,7 +111,7 @@ func TestStartNoPasswordEmailLogin(t *testing.T) {
 		s, d := newNoPasswordService(t)
 		d.repo.EXPECT().FindTOTP(mock.Anything, email).Return("", int64(0), gocql.ErrNotFound)
 		d.repo.EXPECT().FindLoginInfoByEmail(email).Return(false, false, gocql.UUID{}, "", "", gocql.ErrNotFound)
-		d.repo.EXPECT().ClaimNoPasswordEmailOTPCooldown(mock.Anything, email).Return(nil)
+		d.repo.EXPECT().ClaimEmailOTPCooldown(mock.Anything, email).Return(nil)
 		published := expectEmail(t, d.producer, email)
 
 		res, err := s.StartNoPasswordEmailLogin(context.Background(), "  ALICE@example.com ")
@@ -129,7 +129,7 @@ func TestStartNoPasswordEmailLogin(t *testing.T) {
 		s, d := newNoPasswordService(t)
 		d.repo.EXPECT().FindTOTP(mock.Anything, email).Return("", int64(0), gocql.ErrNotFound)
 		d.repo.EXPECT().FindLoginInfoByEmail(email).Return(false, false, gocql.UUID{}, "", "", gocql.ErrNotFound)
-		d.repo.EXPECT().ClaimNoPasswordEmailOTPCooldown(mock.Anything, email).Return(nil)
+		d.repo.EXPECT().ClaimEmailOTPCooldown(mock.Anything, email).Return(nil)
 		d.producer.EXPECT().Commit(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(errors.New("kafka down"))
 
 		_, err := s.StartNoPasswordEmailLogin(context.Background(), email)
@@ -385,7 +385,7 @@ func TestStartAuthenticatorReset(t *testing.T) {
 	t.Run("a second request inside the cooldown sends nothing", func(t *testing.T) {
 		s, d := newNoPasswordService(t)
 		d.repo.EXPECT().FindTOTP(mock.Anything, email).Return("sealed", int64(1), nil)
-		d.repo.EXPECT().ClaimNoPasswordEmailOTPCooldown(mock.Anything, email).Return(repository.ErrAlreadyExists)
+		d.repo.EXPECT().ClaimEmailOTPCooldown(mock.Anything, email).Return(repository.ErrAlreadyExists)
 
 		_, err := s.StartAuthenticatorReset(context.Background(), email)
 
@@ -394,7 +394,7 @@ func TestStartAuthenticatorReset(t *testing.T) {
 	t.Run("publishes a code for a reset and leaves the authenticator alone", func(t *testing.T) {
 		s, d := newNoPasswordService(t)
 		d.repo.EXPECT().FindTOTP(mock.Anything, email).Return("sealed", int64(1), nil)
-		d.repo.EXPECT().ClaimNoPasswordEmailOTPCooldown(mock.Anything, email).Return(nil)
+		d.repo.EXPECT().ClaimEmailOTPCooldown(mock.Anything, email).Return(nil)
 		published := expectEmail(t, d.producer, email)
 
 		res, err := s.StartAuthenticatorReset(context.Background(), "  ALICE@example.com ")

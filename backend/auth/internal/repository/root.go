@@ -24,6 +24,7 @@ type Repository interface {
 	SaveEmailLoginInfo(id gocql.UUID, email, password string) error
 	VerifiedEmailExists(ctx context.Context, email string) (bool, error)
 	FindLoginInfoByEmail(email string) (emailVerified, phoneNumberVerified bool, id gocql.UUID, password, role string, err error)
+	ClaimEmailOTPCooldown(ctx context.Context, email string) error
 	SaveEmailOTP(ctx context.Context, verificationId, id gocql.UUID, email, otp, purpose string) (stored string, err error)
 	FindEmailOTP(ctx context.Context, verificationId gocql.UUID) (id gocql.UUID, email, otp, purpose string, attempts int, err error)
 	AddEmailOTPAttempt(ctx context.Context, verificationId gocql.UUID, attempts int) error
@@ -51,7 +52,6 @@ type Repository interface {
 	BanEmail(ctx context.Context, email string) error
 	WasEmailBanned(ctx context.Context, email string) (bool, error)
 	SaveNonce(nonce string) error
-	ClaimNoPasswordEmailOTPCooldown(ctx context.Context, email string) error
 	FindTOTP(ctx context.Context, email string) (sealedSecret string, lastStep int64, err error)
 	SaveTOTPSetup(ctx context.Context, token gocql.UUID, email, sealedSecret, purpose string) error
 	FindTOTPSetup(ctx context.Context, token gocql.UUID) (email, sealedSecret, purpose string, err error)

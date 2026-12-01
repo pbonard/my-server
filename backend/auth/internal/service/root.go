@@ -20,7 +20,7 @@ import (
 type Service interface {
 	SignInWithApple(ctx context.Context, identityToken string) (*dto.SignInWithThirdPartyResponse, string, error)
 	CreateMemberByEmail(ctx context.Context, email, password string) (map[string]uuid.UUID, error)
-	LoginWithEmail(email, password string) (*dto.LoginWithEmailResponse, string /*refreshToken*/, error)
+	LoginWithEmail(ctx context.Context, email, password string) (*dto.LoginWithEmailResponse, string /*refreshToken*/, error)
 	VerifyEmailOTP(ctx context.Context, otp string, verificationId uuid.UUID) (*dto.VerifyEmailOTPResponse, error)
 	ForgetPassword(ctx context.Context, email string) (map[string]uuid.UUID, error)
 	SetNewPassword(ctx context.Context, password string, sessionId uuid.UUID) error

@@ -287,12 +287,12 @@ func (_c *MockRepository_BanPhoneNumber_Call) RunAndReturn(run func(ctx context.
 	return _c
 }
 
-// ClaimNoPasswordEmailOTPCooldown provides a mock function for the type MockRepository
-func (_mock *MockRepository) ClaimNoPasswordEmailOTPCooldown(ctx context.Context, email string) error {
+// ClaimEmailOTPCooldown provides a mock function for the type MockRepository
+func (_mock *MockRepository) ClaimEmailOTPCooldown(ctx context.Context, email string) error {
 	ret := _mock.Called(ctx, email)
 
 	if len(ret) == 0 {
-		panic("no return value specified for ClaimNoPasswordEmailOTPCooldown")
+		panic("no return value specified for ClaimEmailOTPCooldown")
 	}
 
 	var r0 error
@@ -304,19 +304,19 @@ func (_mock *MockRepository) ClaimNoPasswordEmailOTPCooldown(ctx context.Context
 	return r0
 }
 
-// MockRepository_ClaimNoPasswordEmailOTPCooldown_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ClaimNoPasswordEmailOTPCooldown'
-type MockRepository_ClaimNoPasswordEmailOTPCooldown_Call struct {
+// MockRepository_ClaimEmailOTPCooldown_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'ClaimEmailOTPCooldown'
+type MockRepository_ClaimEmailOTPCooldown_Call struct {
 	*mock.Call
 }
 
-// ClaimNoPasswordEmailOTPCooldown is a helper method to define mock.On call
+// ClaimEmailOTPCooldown is a helper method to define mock.On call
 //   - ctx context.Context
 //   - email string
-func (_e *MockRepository_Expecter) ClaimNoPasswordEmailOTPCooldown(ctx any, email any) *MockRepository_ClaimNoPasswordEmailOTPCooldown_Call {
-	return &MockRepository_ClaimNoPasswordEmailOTPCooldown_Call{Call: _e.mock.On("ClaimNoPasswordEmailOTPCooldown", ctx, email)}
+func (_e *MockRepository_Expecter) ClaimEmailOTPCooldown(ctx any, email any) *MockRepository_ClaimEmailOTPCooldown_Call {
+	return &MockRepository_ClaimEmailOTPCooldown_Call{Call: _e.mock.On("ClaimEmailOTPCooldown", ctx, email)}
 }
 
-func (_c *MockRepository_ClaimNoPasswordEmailOTPCooldown_Call) Run(run func(ctx context.Context, email string)) *MockRepository_ClaimNoPasswordEmailOTPCooldown_Call {
+func (_c *MockRepository_ClaimEmailOTPCooldown_Call) Run(run func(ctx context.Context, email string)) *MockRepository_ClaimEmailOTPCooldown_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -334,12 +334,12 @@ func (_c *MockRepository_ClaimNoPasswordEmailOTPCooldown_Call) Run(run func(ctx 
 	return _c
 }
 
-func (_c *MockRepository_ClaimNoPasswordEmailOTPCooldown_Call) Return(err error) *MockRepository_ClaimNoPasswordEmailOTPCooldown_Call {
+func (_c *MockRepository_ClaimEmailOTPCooldown_Call) Return(err error) *MockRepository_ClaimEmailOTPCooldown_Call {
 	_c.Call.Return(err)
 	return _c
 }
 
-func (_c *MockRepository_ClaimNoPasswordEmailOTPCooldown_Call) RunAndReturn(run func(ctx context.Context, email string) error) *MockRepository_ClaimNoPasswordEmailOTPCooldown_Call {
+func (_c *MockRepository_ClaimEmailOTPCooldown_Call) RunAndReturn(run func(ctx context.Context, email string) error) *MockRepository_ClaimEmailOTPCooldown_Call {
 	_c.Call.Return(run)
 	return _c
 }

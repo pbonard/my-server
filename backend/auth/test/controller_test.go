@@ -52,7 +52,7 @@ func TestController_errorStatusCodes(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.err.Error(), func(t *testing.T) {
 			svc := NewMockService(t)
-			svc.EXPECT().LoginWithEmail(email, "pw").Return(nil, "", tt.err)
+			svc.EXPECT().LoginWithEmail(mock.Anything, email, "pw").Return(nil, "", tt.err)
 
 			rec := serve(svc, http.MethodPost, "/auth/email/login", `{"email":"alice@example.com","password":"pw"}`)
 
@@ -64,7 +64,7 @@ func TestController_errorStatusCodes(t *testing.T) {
 
 func TestController_loginSetsRefreshTokenCookie(t *testing.T) {
 	svc := NewMockService(t)
-	svc.EXPECT().LoginWithEmail(email, "pw").Return(&dto.LoginWithEmailResponse{AccessToken: "at"}, "rt", nil)
+	svc.EXPECT().LoginWithEmail(mock.Anything, email, "pw").Return(&dto.LoginWithEmailResponse{AccessToken: "at"}, "rt", nil)
 
 	rec := serve(svc, http.MethodPost, "/auth/email/login", `{"email":"alice@example.com","password":"pw"}`)
 
@@ -80,7 +80,7 @@ func TestController_loginSetsRefreshTokenCookie(t *testing.T) {
 func TestController_loginWithoutRefreshTokenSetsNoCookie(t *testing.T) {
 	svc := NewMockService(t)
 	sid := uuid.New()
-	svc.EXPECT().LoginWithEmail(email, "pw").Return(&dto.LoginWithEmailResponse{SessionId: sid}, "", nil)
+	svc.EXPECT().LoginWithEmail(mock.Anything, email, "pw").Return(&dto.LoginWithEmailResponse{SessionId: sid}, "", nil)
 
 	rec := serve(svc, http.MethodPost, "/auth/email/login", `{"email":"alice@example.com","password":"pw"}`)
 

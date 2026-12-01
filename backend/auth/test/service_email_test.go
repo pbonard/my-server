@@ -66,6 +66,7 @@ func TestCreateMemberByEmail_savesHashedPasswordAndPublishesOTP(t *testing.T) {
 	d.repo.EXPECT().SaveEmailLoginInfo(mock.Anything, email, mock.MatchedBy(func(hashed string) bool {
 		return bcrypt.CompareHashAndPassword([]byte(hashed), []byte("password123")) == nil
 	})).Run(func(id gocql.UUID, _ string, _ string) { memberId = id }).Return(nil)
+	d.repo.EXPECT().ClaimEmailOTPCooldown(mock.Anything, email).Return(nil)
 	published := expectEmail(t, d.producer, email)
 
 	resp, err := s.CreateMemberByEmail(context.Background(), email, "password123")
@@ -80,6 +81,7 @@ func TestCreateMemberByEmail_failedPublishIsAnInternalError(t *testing.T) {
 	s, d := newService(t)
 	d.repo.EXPECT().VerifiedEmailExists(mock.Anything, email).Return(false, nil)
 	d.repo.EXPECT().SaveEmailLoginInfo(mock.Anything, email, mock.Anything).Return(nil)
+	d.repo.EXPECT().ClaimEmailOTPCooldown(mock.Anything, email).Return(nil)
 	d.producer.EXPECT().Commit(mock.Anything, mock.Anything, mock.Anything, mock.Anything).Return(errors.New("kafka down"))
 
 	_, err := s.CreateMemberByEmail(context.Background(), email, "password123")
@@ -93,7 +95,7 @@ func TestLoginWithEmail(t *testing.T) {
 		s, d := newService(t)
 		d.repo.EXPECT().FindLoginInfoByEmail(email).Return(false, false, gocql.UUID{}, "", "", gocql.ErrNotFound)
 
-		_, _, err := s.LoginWithEmail(email, "password123")
+		_, _, err := s.LoginWithEmail(context.Background(), email, "password123")
 
 		assert.EqualError(t, err, "this account does not exist")
 	})
@@ -101,16 +103,17 @@ func TestLoginWithEmail(t *testing.T) {
 		s, d := newService(t)
 		d.repo.EXPECT().FindLoginInfoByEmail(email).Return(true, true, gid(id), hash(t, "password123"), "user", nil)
 
-		_, _, err := s.LoginWithEmail(email, "wrong-password")
+		_, _, err := s.LoginWithEmail(context.Background(), email, "wrong-password")
 
 		assert.ErrorIs(t, err, service.ErrLoginWithEmail)
 	})
 	t.Run("unverified email gets a new OTP", func(t *testing.T) {
 		s, d := newService(t)
 		d.repo.EXPECT().FindLoginInfoByEmail(email).Return(false, false, gid(id), hash(t, "password123"), "user", nil)
+		d.repo.EXPECT().ClaimEmailOTPCooldown(mock.Anything, email).Return(nil)
 		published := expectEmail(t, d.producer, email)
 
-		resp, rt, err := s.LoginWithEmail(email, "password123")
+		resp, rt, err := s.LoginWithEmail(context.Background(), email, "password123")
 
 		require.NoError(t, err)
 		assert.NotEqual(t, uuid.Nil, resp.VerificationId)
@@ -124,7 +127,7 @@ func TestLoginWithEmail(t *testing.T) {
 		d.repo.EXPECT().FindLoginInfoByEmail(email).Return(true, false, gid(id), hash(t, "password123"), "user", nil)
 		d.repo.EXPECT().SaveEmailBySessionId(mock.Anything, email).Return(nil)
 
-		resp, rt, err := s.LoginWithEmail(email, "password123")
+		resp, rt, err := s.LoginWithEmail(context.Background(), email, "password123")
 
 		require.NoError(t, err)
 		assert.NotEqual(t, uuid.Nil, resp.SessionId)
@@ -137,7 +140,7 @@ func TestLoginWithEmail(t *testing.T) {
 		d.repo.EXPECT().SaveProfileId(gid(id)).Return(nil)
 		d.repo.EXPECT().SaveRefreshTokenJTIById(gid(id), mock.Anything).Return(nil)
 
-		resp, rt, err := s.LoginWithEmail(email, "password123")
+		resp, rt, err := s.LoginWithEmail(context.Background(), email, "password123")
 
 		require.NoError(t, err)
 		assert.Equal(t, uuid.Nil, resp.SessionId)
@@ -151,7 +154,7 @@ func TestLoginWithEmail(t *testing.T) {
 		d.repo.EXPECT().SaveRefreshTokenJTIById(gid(id), mock.Anything).
 			Run(func(_ gocql.UUID, jti gocql.UUID) { savedJTI = jti }).Return(nil)
 
-		resp, rt, err := s.LoginWithEmail(email, "password123")
+		resp, rt, err := s.LoginWithEmail(context.Background(), email, "password123")
 
 		require.NoError(t, err)
 		at := claims(t, resp.AccessToken, keyAT)
@@ -241,6 +244,7 @@ func TestForgetPassword_bindsOTPToTheMember(t *testing.T) {
 	s, d := newService(t)
 	id := uuid.New()
 	d.repo.EXPECT().FindLoginInfoByEmail(email).Return(true, true, gid(id), "", "user", nil)
+	d.repo.EXPECT().ClaimEmailOTPCooldown(mock.Anything, email).Return(nil)
 	published := expectEmail(t, d.producer, email)
 
 	resp, err := s.ForgetPassword(context.Background(), email)
@@ -249,6 +253,16 @@ func TestForgetPassword_bindsOTPToTheMember(t *testing.T) {
 	assert.NotEqual(t, uuid.Nil, resp["verificationId"])
 	assert.Equal(t, resp["verificationId"], published.VerificationId)
 	assert.Equal(t, id, published.MemberId)
+}
+
+func TestForgetPassword_secondRequestInsideTheCooldownMailsNothing(t *testing.T) {
+	s, d := newService(t)
+	d.repo.EXPECT().FindLoginInfoByEmail(email).Return(true, true, gid(uuid.New()), "", "user", nil)
+	d.repo.EXPECT().ClaimEmailOTPCooldown(mock.Anything, email).Return(repository.ErrAlreadyExists)
+
+	_, err := s.ForgetPassword(context.Background(), email)
+
+	assert.ErrorIs(t, err, service.ErrEmailOTPTooSoon)
 }
 
 func TestSetNewPassword_expiredSessionIsRejected(t *testing.T) {

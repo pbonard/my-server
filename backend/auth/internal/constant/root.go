@@ -8,8 +8,8 @@ const (
 	AccessTokenTTL  = 600
 	RefreshTokenTTL = 15552000
 	NonceTTL        = 604800
-	// a login code can be requested once per this many seconds for an email
-	NoPasswordEmailOTPCooldownTTL = 60
+	// an emailed code can be requested once per this many seconds for an email
+	EmailOTPCooldownTTL = 60
 	// wrong guesses of an emailed code before it stops working
 	EmailOTPMaxAttempts = 5
 	// time to scan the QR code and enter its first code
