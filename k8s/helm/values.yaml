@@ -27,7 +27,7 @@ circuitBreaker:
 
 apps:
   auth:
-    image: "backend/auth:74350fc"
+    image: "backend/auth:6fc75ae"
     port: 8080
     routePath: /auth
     authentication: true
@@ -52,7 +52,7 @@ apps:
       # messagepersist's, keep the two the same: messages that expire, a device catches up on all of them; kept for
       # good ("0"), each chat's newest, the gap below them filled as it's scrolled
       MESSAGE_TTL: "720h"
-    image: "backend/chat:3180fde"
+    image: "backend/chat:6fc75ae"
     port: 8080
     routePath: /chat
     authentication: false
@@ -88,7 +88,7 @@ apps:
 #    cpuLimits: "0.1"
 #    memoryLimits: "10Mi"
   fcmnotification:
-    image: "backend/fcmnotification:74350fc"
+    image: "backend/fcmnotification:6fc75ae"
     port: 8080
     routePath: false
     authentication: false
@@ -106,7 +106,7 @@ apps:
 #    cpuLimits: "0.1"
 #    memoryLimits: "10Mi"
   messagepersist:
-    image: "backend/messagepersist:74350fc"
+    image: "backend/messagepersist:6fc75ae"
     port: 8080
     routePath: false
     env:
@@ -129,7 +129,7 @@ apps:
 #    cpuLimits: "0.1"
 #    memoryLimits: "10Mi"
   messagepreprocess:
-    image: "backend/messagepreprocess:d1580b6"
+    image: "backend/messagepreprocess:6fc75ae"
     port: 8080
     routePath: false
     authentication: false
@@ -147,7 +147,7 @@ apps:
 #    cpuLimits: "0.1"
 #    memoryLimits: "10Mi"
   messagerelay:
-    image: "backend/messagerelay:74350fc"
+    image: "backend/messagerelay:6fc75ae"
     port: 8080
     routePath: false
     authentication: false
@@ -165,7 +165,7 @@ apps:
 #    cpuLimits: "0.1"
 #    memoryLimits: "10Mi"
   notification:
-    image: "backend/notification:74350fc"
+    image: "backend/notification:6fc75ae"
     port: 8080
     routePath: /notification
     authentication: false
@@ -183,7 +183,7 @@ apps:
 #    cpuLimits: "0.1"
 #    memoryLimits: "10Mi"
   signalrelay:
-    image: "backend/signalrelay:74350fc"
+    image: "backend/signalrelay:6fc75ae"
     port: 8080
     routePath: false
     authentication: false
@@ -221,7 +221,7 @@ apps:
     memoryRequests: "384Mi"
     memoryLimits: "448Mi"
   turn:
-    image: "backend/turn:74350fc"
+    image: "backend/turn:6fc75ae"
     port: 3478
     routePath: false
     turn: true
