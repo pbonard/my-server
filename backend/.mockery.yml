@@ -1,6 +1,7 @@
 # go tool mockery (run from backend/) generates testify mocks.
 # - common interfaces go to common/mocks (package mocks), shared by every service's tests
-# - a service's own interfaces go to <service>/test as _test.go files
+# - a service's own interfaces go, as _test.go files, into the package whose tests use them
+#   (e.g. repository/client mocks into internal/service, the Service mock into internal/controller)
 template: testify
 filename: "mock_{{.InterfaceName | snakecase}}_test.go"
 structname: "Mock{{.InterfaceName}}"
@@ -28,103 +29,105 @@ packages:
     interfaces:
       StorageClient:
         configs:
-          - dir: chat/test
-            pkgname: test
+          - dir: chat/internal/service
+            pkgname: service
   backend/messagepreprocess/internal/repository:
     interfaces:
       Repository:
         configs:
-          - dir: messagepreprocess/test
-            pkgname: test
+          - dir: messagepreprocess/internal/service
+            pkgname: service
   backend/messagepersist/internal/repository:
     interfaces:
       Repository:
         configs:
-          - dir: messagepersist/test
-            pkgname: test
+          - dir: messagepersist/internal/service
+            pkgname: service
   backend/notification/internal/repository:
     interfaces:
       Repository:
         configs:
-          - dir: notification/test
-            pkgname: test
+          - dir: notification/internal/service
+            pkgname: service
   backend/notification/internal/service:
     interfaces:
       Service:
         configs:
-          - dir: notification/test
-            pkgname: test
+          - dir: notification/internal/controller
+            pkgname: controller
   backend/chat/internal/repository:
     interfaces:
       Repository:
         configs:
-          - dir: chat/test
-            pkgname: test
+          - dir: chat/internal/service
+            pkgname: service
   backend/chat/internal/service:
     interfaces:
       Service:
         configs:
-          - dir: chat/test
-            pkgname: test
+          - dir: chat/internal/controller
+            pkgname: controller
+          - dir: chat/internal/grpccontroller
+            pkgname: grpccontroller
   backend/fcmnotification/internal/repository:
     interfaces:
       Repository:
         configs:
-          - dir: fcmnotification/test
-            pkgname: test
+          - dir: fcmnotification/internal/service
+            pkgname: service
   backend/messagerelay/internal/repository:
     interfaces:
       Repository:
         configs:
-          - dir: messagerelay/test
-            pkgname: test
+          - dir: messagerelay/internal/service
+            pkgname: service
   backend/signalrelay/internal/repository:
     interfaces:
       Repository:
         configs:
-          - dir: signalrelay/test
-            pkgname: test
+          - dir: signalrelay/internal/service
+            pkgname: service
   backend/auth/internal/repository:
     interfaces:
       Repository:
         configs:
-          - dir: auth/test
-            pkgname: test
+          - dir: auth/internal/service
+            pkgname: service
   backend/auth/internal/service:
     interfaces:
       Service:
         configs:
-          - dir: auth/test
-            pkgname: test
+          - dir: auth/internal/controller
+            pkgname: controller
   backend/fcmnotification/internal/client:
     interfaces:
       FCMClient:
         configs:
-          - dir: fcmnotification/test
-            pkgname: test
+          - dir: fcmnotification/internal/service
+            pkgname: service
   backend/messagerelay/internal/client:
     interfaces:
       RelayClient:
         configs:
-          - dir: messagerelay/test
-            pkgname: test
+          - dir: messagerelay/internal/service
+            pkgname: service
   backend/signalrelay/internal/client:
     interfaces:
       RelayClient:
         configs:
-          - dir: signalrelay/test
-            pkgname: test
+          - dir: signalrelay/internal/service
+            pkgname: service
   backend/auth/internal/client:
     interfaces:
       SMSClient:
         configs:
-          - dir: auth/test
-            pkgname: test
+          - dir: auth/internal/service
+            pkgname: service
       GoogleAuthClient:
         configs:
-          - dir: auth/test
-            pkgname: test
+          - dir: auth/internal/service
+            pkgname: service
       SMTPClient:
         configs:
-          - dir: auth/test
-            pkgname: test
+          - dir: auth/internal/service
+            pkgname: service
