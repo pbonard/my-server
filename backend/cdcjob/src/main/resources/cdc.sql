@@ -299,8 +299,9 @@ CREATE TEMPORARY TABLE holidayfriend_sink (
 ) LIKE kafka_sink_base (EXCLUDING ALL OVERWRITING OPTIONS);
 
 -- the key alone, a deleted post's value is null: keyed by the post id, so a post's changes stay in order. its own
--- topic, the vector service of holidayfriend-server indexes them
-CREATE TEMPORARY TABLE holidayfriend_post_sink (
+-- topic, the vector service of holidayfriend-server indexes them. holidayfriend's outbox rows of this topic too, like
+-- a saved profile's keyed by the user id
+CREATE TEMPORARY TABLE holidayfriend_vector_sink (
     id      BYTES,
     headers MAP<STRING, BYTES> METADATA,
     ts      TIMESTAMP_LTZ(3) METADATA FROM 'timestamp',
@@ -402,6 +403,14 @@ SELECT id, payload,
 FROM holidayfriend_outbox_source
 WHERE topic = 'holidayfriend';
 
-INSERT INTO holidayfriend_post_sink
+INSERT INTO holidayfriend_vector_sink
 SELECT id, MAP['taskType', ENCODE('index-post', 'UTF-8')], op_ts
 FROM holidayfriend_post_source;
+
+INSERT INTO holidayfriend_vector_sink
+SELECT id,
+       CASE WHEN task_type IS NULL THEN CAST(NULL AS MAP<STRING, BYTES>)
+            ELSE MAP['taskType', ENCODE(task_type, 'UTF-8')] END,
+       op_ts
+FROM holidayfriend_outbox_source
+WHERE topic = 'holidayfriend.vector';
