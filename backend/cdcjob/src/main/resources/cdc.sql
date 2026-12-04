@@ -298,17 +298,21 @@ CREATE TEMPORARY TABLE holidayfriend_sink (
     'value.fields-include' = 'EXCEPT_KEY'
 ) LIKE kafka_sink_base (EXCLUDING ALL OVERWRITING OPTIONS);
 
--- the key alone, a deleted post's value is null: keyed by the post id, so a post's changes stay in order. its own
--- topic, the vector service of holidayfriend-server indexes them. holidayfriend's outbox rows of this topic too, like
--- a saved profile's keyed by the user id
+-- what the vector service of holidayfriend-server indexes, its own topic. a changed post's is the key alone, keyed by
+-- the post id so a post's changes stay in order, and a deleted post's value is null. holidayfriend's outbox rows of
+-- this topic too, with their payload as the value: a saved profile's, keyed by the user id with none, and a user
+-- taste's, keyed by the user id with the post and its weight. upsert, for the post's deletes: an outbox row is only
+-- ever inserted, so each is a record of its own though one user's share their key
 CREATE TEMPORARY TABLE holidayfriend_vector_sink (
     id      BYTES,
+    payload STRING,
     headers MAP<STRING, BYTES> METADATA,
     ts      TIMESTAMP_LTZ(3) METADATA FROM 'timestamp',
     PRIMARY KEY (id) NOT ENFORCED
 ) WITH (
     'topic' = 'holidayfriend.vector',
     'key.format' = 'raw',
+    'value.format' = 'raw',
     'value.fields-include' = 'EXCEPT_KEY'
 ) LIKE kafka_sink_base (EXCLUDING ALL OVERWRITING OPTIONS);
 
@@ -404,11 +408,11 @@ FROM holidayfriend_outbox_source
 WHERE topic = 'holidayfriend';
 
 INSERT INTO holidayfriend_vector_sink
-SELECT id, MAP['taskType', ENCODE('index-post', 'UTF-8')], op_ts
+SELECT id, CAST(NULL AS STRING), MAP['taskType', ENCODE('index-post', 'UTF-8')], op_ts
 FROM holidayfriend_post_source;
 
 INSERT INTO holidayfriend_vector_sink
-SELECT id,
+SELECT id, payload,
        CASE WHEN task_type IS NULL THEN CAST(NULL AS MAP<STRING, BYTES>)
             ELSE MAP['taskType', ENCODE(task_type, 'UTF-8')] END,
        op_ts
