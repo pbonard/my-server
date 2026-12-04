@@ -298,14 +298,15 @@ CREATE TEMPORARY TABLE holidayfriend_sink (
     'value.fields-include' = 'EXCEPT_KEY'
 ) LIKE kafka_sink_base (EXCLUDING ALL OVERWRITING OPTIONS);
 
--- the key alone, a deleted post's value is null: keyed by the post id, so a post's changes stay in order
+-- the key alone, a deleted post's value is null: keyed by the post id, so a post's changes stay in order. its own
+-- topic, the vector service of holidayfriend-server indexes them
 CREATE TEMPORARY TABLE holidayfriend_post_sink (
     id      BYTES,
     headers MAP<STRING, BYTES> METADATA,
     ts      TIMESTAMP_LTZ(3) METADATA FROM 'timestamp',
     PRIMARY KEY (id) NOT ENFORCED
 ) WITH (
-    'topic' = 'holidayfriend',
+    'topic' = 'holidayfriend.vector',
     'key.format' = 'raw',
     'value.fields-include' = 'EXCEPT_KEY'
 ) LIKE kafka_sink_base (EXCLUDING ALL OVERWRITING OPTIONS);
